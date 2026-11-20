@@ -1,0 +1,38 @@
+.registerForm {
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.registerFormWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.submitButton {
+  width: 100%;
+}
+
+.errorMessage {
+  text-align: center;
+  margin-top: 0.5rem;
+}
+
+.switchToLoginText {
+  text-align: center;
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin-top: 1rem;
+}
+
+.switchLink {
+  color: #2563eb;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s ease-in-out;
+}
+
+.switchLink:hover {
+  color: #1d4ed8;
+}

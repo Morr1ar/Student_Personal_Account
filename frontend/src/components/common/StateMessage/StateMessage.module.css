@@ -1,0 +1,14 @@
+.message {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #6b7280;
+  background: white;
+  border: 1px dashed #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}

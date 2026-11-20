@@ -1,0 +1,28 @@
+.mainLayout {
+  --header-height: 4.0625rem;   /* 40px лого + padding + border шапки */
+  --bottom-nav-height: 3.5rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: #f9fafb;
+}
+
+.contentContainer {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.mainContent {
+  flex: 1;
+  min-width: 0; /* чтобы широкий контент не раздвигал страницу */
+}
+
+@media (max-width: 767px) {
+  .contentContainer {
+    padding: 0.75rem 0.5rem;
+    /* место под фиксированное нижнее меню */
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  }
+}

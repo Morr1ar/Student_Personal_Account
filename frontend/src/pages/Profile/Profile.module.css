@@ -1,0 +1,485 @@
+/* Profile Page */
+.profilePage {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0.875rem;
+}
+
+@media (max-width: 640px) {
+  .profilePage {
+    padding: 0.75rem;
+  }
+}
+
+/* Header Card - Personal Info */
+.headerCard {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .headerCard {
+    padding: 1.25rem;
+  }
+}
+
+.headerCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.1" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,133.3C960,128,1056,96,1152,90.7C1248,85,1344,107,1392,117.3L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+  background-size: cover;
+  opacity: 0.3;
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  .cardHeader {
+    margin-bottom: 1rem;
+  }
+}
+
+.fullName {
+  font-size: 1.625rem;
+  font-weight: 700;
+  margin: 0 0 0.375rem 0;
+  color: white;
+}
+
+@media (max-width: 640px) {
+  .fullName {
+    font-size: 1.375rem;
+  }
+}
+
+.badgeGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .badgeGroup {
+    gap: 0.5rem;
+  }
+}
+
+.badgeGroup .cardInfo {
+  font-size: 0.875rem;
+  opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+  .badgeGroup .cardInfo {
+    font-size: 0.8125rem;
+  }
+}
+
+.infoGrid {
+  display: grid;
+  grid-template-columns: repeat(1, 1fr);
+  gap: 0.75rem;
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 640px) {
+  .infoGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+}
+
+.infoRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 640px) {
+  .infoRow {
+    padding: 0.5rem 0;
+  }
+}
+
+.infoRow:last-child {
+  border-bottom: none;
+}
+
+.infoRow .label {
+  font-size: 0.8125rem;
+  opacity: 0.8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+@media (max-width: 640px) {
+  .infoRow .label {
+    font-size: 0.75rem;
+  }
+}
+
+.infoRow .value {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: white;
+}
+
+@media (max-width: 640px) {
+  .infoRow .value {
+    font-size: 0.875rem;
+  }
+}
+
+/* Main Grid */
+.mainGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .mainGrid {
+    grid-template-columns: 1.5fr 1fr;
+    gap: 1.5rem;
+  }
+}
+
+.leftColumn,
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .leftColumn,
+  .rightColumn {
+    gap: 1rem;
+  }
+}
+
+/* Education Info Card */
+.educationInfo {
+  display: flex;
+  flex-direction: column;
+}
+
+.educationInfo .infoRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+@media (max-width: 640px) {
+  .educationInfo .infoRow {
+    padding: 0.75rem 0;
+  }
+}
+
+.educationInfo .infoRow:last-child {
+  border-bottom: none;
+}
+
+.educationInfo .label {
+  font-size: 0.8125rem;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+@media (max-width: 640px) {
+  .educationInfo .label {
+    font-size: 0.75rem;
+  }
+}
+
+.educationInfo .value {
+  font-size: 0.9375rem;
+  color: #1f2937;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .educationInfo .value {
+    font-size: 0.875rem;
+  }
+}
+
+/* Empty State */
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+  color: #6b7280;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 640px) {
+  .emptyState {
+    min-height: 125px;
+    font-size: 0.875rem;
+  }
+}
+
+/* Notice Card */
+.noticeCard {
+  background: linear-gradient(to right, #fef3c7 0%, #fef980 100%);
+  border-left: 4px solid #f59e0b;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.noticeHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.noticeBadge {
+  background: #f59e0b;
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.noticeActions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.iconButton {
+  background: none;
+  border: none;
+  color: #3b82f6;
+  font-size: 1.25rem;
+  cursor: pointer;
+  padding: 0.25rem;
+  transition: opacity 0.2s;
+}
+
+.iconButton:hover {
+  opacity: 0.7;
+}
+
+.noticeTitle {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.125rem;
+  color: #1f2937;
+}
+
+.noticeDescription {
+  margin: 0 0 1rem 0;
+  font-size: 0.875rem;
+  color: #4b5563;
+}
+
+.noticeButton {
+  background: #2563eb;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.noticeButton:hover {
+  background: #1d4ed8;
+}
+
+/* Notifications Card */
+.notificationsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .notificationsHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+  }
+}
+
+.notificationsCount {
+  font-size: 0.875rem;
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.seeAllLink {
+  color: #2563eb;
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .seeAllLink {
+    font-size: 0.75rem;
+  }
+}
+
+.seeAllLink:hover {
+  text-decoration: underline;
+}
+
+.notificationList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.notificationItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.375rem;
+}
+
+@media (max-width: 640px) {
+  .notificationItem {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+}
+
+.notificationItem:hover {
+  background: #f9fafb;
+}
+
+.notificationIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 640px) {
+  .notificationIcon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.notificationIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: #dbeafe;
+  border-radius: 0.25rem;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.notificationContent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .notificationContent {
+    gap: 0.15rem;
+  }
+}
+
+.notificationTitle {
+  font-size: 0.8125rem;
+  color: #1f2937;
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .notificationTitle {
+    font-size: 0.75rem;
+  }
+}
+
+.notificationDate {
+  font-size: 0.6875rem;
+  color: #6b7280;
+}
+
+@media (max-width: 640px) {
+  .notificationDate {
+    font-size: 0.625rem;
+  }
+}
+
+/* --- Адаптив 360px+ --- */
+.mainGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .mainGrid {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+
+.leftColumn,
+.rightColumn {
+  min-width: 0;
+}
+
+.badgeGroup {
+  flex-wrap: wrap;
+}
+
+.infoRow {
+  gap: 0.75rem;
+}
+
+.infoRow .value {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  /* в карточке «Информация об обучении» подпись над значением */
+  .educationInfo .infoRow {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .educationInfo .value {
+    text-align: left;
+  }
+}

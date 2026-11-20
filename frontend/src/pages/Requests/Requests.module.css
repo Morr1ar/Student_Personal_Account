@@ -1,0 +1,134 @@
+.requestsPage {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* ---------- Заголовок ---------- */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.title {
+  margin: 0;
+  padding-left: 0.75rem;
+  border-left: 4px solid #2563eb;
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: #111827;
+}
+
+.addButton {
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: white;
+  text-decoration: none;
+  background: #2563eb;
+  border-radius: 999px;
+  transition: background-color 0.15s ease;
+}
+
+.addButton:hover {
+  background: #1d4ed8;
+  text-decoration: none;
+}
+
+@media (min-width: 1024px) {
+  .title {
+    font-size: 1.75rem;
+  }
+}
+
+/* ---------- Таблица: одинаковая на всех экранах ---------- */
+/* Рамка прокручивается пальцем вправо/влево, таблица внутри не сжимается */
+.tableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  background: white;
+  border: 1px solid #e5e7eb;
+}
+
+.table {
+  width: 100%;
+  min-width: 56rem; /* ниже этой ширины таблица не сжимается */
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th {
+  padding: 0.875rem 0.75rem;
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #111827;
+  background: #f5f5f5;
+  border-bottom: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+}
+
+.table td {
+  padding: 0.875rem 0.75rem;
+  vertical-align: top;
+  border-bottom: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+}
+
+.table th:last-child,
+.table td:last-child {
+  border-right: none;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.number {
+  color: #1d39c4;
+  white-space: nowrap;
+}
+
+.date {
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.type {
+  color: #1d39c4;
+  min-width: 11rem;
+}
+
+.response {
+  color: #4b5563;
+  min-width: 18rem;
+  line-height: 1.5;
+  white-space: pre-line; /* переносы строк в ответе */
+}
+
+/* ---------- Статусы ---------- */
+.status {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status--new { color: #2563eb; }
+.status--processed,
+.status--done { color: #16a34a; }
+.status--archive { color: #4b5563; }
+
+/* ---------- Пусто ---------- */
+.empty {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #6b7280;
+  background: white;
+  border: 1px dashed #d1d5db;
+  border-radius: 0.5rem;
+}

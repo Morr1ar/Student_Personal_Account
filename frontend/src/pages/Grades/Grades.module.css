@@ -1,0 +1,31 @@
+.gradesPage {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.gradesTitle {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+/* Телефон и планшет: одна колонка */
+.gradesGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Десктоп: две колонки */
+@media (min-width: 1024px) {
+  .gradesTitle {
+    font-size: 1.75rem;
+  }
+
+  .gradesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
