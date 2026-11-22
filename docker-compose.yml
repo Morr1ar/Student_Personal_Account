@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mgimo_challenge
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${USER_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mgimo_challenge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_NAME: mgimo_challenge
+      DATABASE_USER_NAME: postgres
+      USER_PASSWORD: ${USER_PASSWORD}
+      DATABASE_LOCATION: db
+      DATABASE_PORT: 5432
+      secret_key_oauth: ${secret_key_oauth}
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  caddy:
+    image: caddy:latest
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+
+
+volumes:
+  pgdata:
+  caddy_data:
