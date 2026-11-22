@@ -1,5 +1,5 @@
 export interface LoginCredentials {
-  login: string;
+  username: string; // используется как username для OAuth2
   password: string;
 }
 
