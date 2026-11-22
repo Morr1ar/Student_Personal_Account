@@ -76,8 +76,8 @@ export const mockApi = {
     getMe: (): Promise<StudentProfile> => delay(mockStudent, 300),
 
     // Мок не хранит пароли, поэтому текущий пароль не проверяет
-    updateEmail: (data: ChangeEmailData): Promise<SavedEmail> => delay({ email: data.email }, 500),
-    updatePhone: (data: ChangePhoneData): Promise<SavedPhone> => delay({ phone: data.phone }, 500),
+    updateEmail: (data: ChangeEmailData): Promise<SavedEmail> => delay({ personal_email: data.personal_email }, 500),
+    updatePhone: (data: ChangePhoneData): Promise<SavedPhone> => delay({ phone_number: data.phone_number }, 500),
     changePassword: (_data: ChangePasswordData): Promise<void> => delay<void>(undefined, 500),
   },
 

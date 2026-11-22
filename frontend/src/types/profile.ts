@@ -1,12 +1,12 @@
 // Запросы на изменение данных профиля (поля в snake_case, как в API)
 
 export interface ChangeEmailData {
-  email: string;
+  personal_email: string;
   current_password: string; // текущий пароль для подтверждения
 }
 
 export interface ChangePhoneData {
-  phone: string;
+  phone_number: string;
   current_password: string;
 }
 
@@ -17,9 +17,9 @@ export interface ChangePasswordData {
 
 // Ответы на изменение почты и телефона: сохранённое значение
 export interface SavedEmail {
-  email: string;
+  personal_email: string;
 }
 
 export interface SavedPhone {
-  phone: string;
+  phone_number: string;
 }
