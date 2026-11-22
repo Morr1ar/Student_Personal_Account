@@ -90,13 +90,13 @@ export default function EditProfileModal({ kind, onClose }: Props) {
         errors.email = 'Это учебная почта вуза (ваш логин). Укажите личную почту: Mail.ru, Gmail и т.д.';
       }
       if (Object.keys(errors).length === 0) {
-        save = () => updateEmail({ email: value, current_password: currentPassword });
+        save = () => updateEmail({ personal_email: value, current_password: currentPassword });
       }
     } else if (kind === 'phone') {
       const value = toApiPhone(phone);
       if (!value) errors.phone = 'Введите номер из 10 цифр, например +7 (999) 123-45-67';
       if (Object.keys(errors).length === 0 && value) {
-        save = () => updatePhone({ phone: value, current_password: currentPassword });
+        save = () => updatePhone({ phone_number: value, current_password: currentPassword });
       }
     } else {
       if (newPassword.length < MIN_PASSWORD_LENGTH) {
