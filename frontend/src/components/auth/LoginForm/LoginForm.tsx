@@ -47,10 +47,10 @@ export default function LoginForm(props: LoginFormProps) {
             label="Логин"
             type="text"
             placeholder="Введите логин"
-            id="login-form-login"
+            id="login-form-username"
             autoComplete="username"
-            {...register('login', { required: 'Введите логин' })}
-            error={errors.login?.message}
+            {...register('username', { required: 'Введите логин' })}
+            error={errors.username?.message}
           />
         </div>
 
