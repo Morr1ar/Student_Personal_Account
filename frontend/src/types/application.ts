@@ -1,4 +1,5 @@
-export type ApplicationStatus = 'new' | 'processed' | 'done' | 'archive';
+// new — в обработке, done — выполнено, rejected — отклонено, archive — архив
+export type ApplicationStatus = 'new' | 'done' | 'rejected' | 'archive';
 
 export interface Application {
   id: string;

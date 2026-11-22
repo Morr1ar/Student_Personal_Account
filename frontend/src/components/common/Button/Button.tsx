@@ -23,6 +23,7 @@ export default function Button({
   return (
     <button
       className={`${baseStyles} ${variantClass} ${sizeClass} ${className}`}
+      type={type}
       disabled={disabled}
       {...buttonProps}
     >

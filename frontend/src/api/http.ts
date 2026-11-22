@@ -53,6 +53,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     try {
       const data = await response.json();
       if (data && typeof data.message === 'string') message = data.message;
+      else if (data && typeof data.detail === 'string') message = data.detail; // так отвечает FastAPI
     } catch {
       // тело ответа не JSON — оставляем statusText
     }

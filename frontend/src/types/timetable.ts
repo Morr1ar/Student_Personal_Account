@@ -1,10 +1,23 @@
+export type ScheduleLessonKind = 'lecture' | 'practice' | 'lab';
+export type WeekParity = 'odd' | 'even';
+
 export interface ScheduleLesson {
   id: string;
-  weekday: number;               // 0 = ПН ... 6 = ВС
-  slot: number;                  // номер пары (индекс в SLOTS из utils/scheduleConstants.ts)
+  date: string;        // 'YYYY-MM-DD'
+  startTime: string;   // 'HH:mm'
+  endTime: string;     // 'HH:mm'
   subject: string;
-  kind: 'ЛК' | 'ПР' | 'ЛР';
+  kind: ScheduleLessonKind;
   teacher: string;
-  room: string;
-  parity?: 'odd' | 'even';       // если пара только на нечётной/чётной неделе
+  room: string;        // аудитория, например 'А-18'
+  building?: string;   // корпус, например 'В-78'
+  isCancelled?: boolean;
+}
+
+// Ответ на GET /schedule?weekStart=YYYY-MM-DD
+export interface ScheduleWeek {
+  weekStart: string;   // 'YYYY-MM-DD', понедельник этой недели
+  weekNumber: number;  // номер недели семестра
+  parity: WeekParity;  // чётность недели
+  lessons: ScheduleLesson[];
 }
