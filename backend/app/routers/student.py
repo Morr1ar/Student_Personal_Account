@@ -43,7 +43,7 @@ def get_user(
         faculty=group.form_podrazd,
         chair=group.vip_podrazd,
         department=group.napravlenie_podgotovki,
-        srudy_form=group.form_obucheniya.value,
+        study_form=group.form_obucheniya.value,
     )
 
 

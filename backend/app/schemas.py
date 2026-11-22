@@ -29,7 +29,7 @@ class StudentOut(BaseModel):
     faculty: str
     chair: str
     department: str
-    srudy_form: str
+    study_form: str
 
 
 class ChangePasswordIn(BaseModel):
