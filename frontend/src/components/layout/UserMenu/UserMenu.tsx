@@ -45,7 +45,6 @@ export default function UserMenu() {
   if (!user) return null;
 
   const fioParts = user.fio.split(' ').filter(Boolean);
-  const initials = fioParts.map((n) => n[0]).join('').substring(0, 2);
   const shortFio = fioParts[1] ? `${fioParts[0]} ${fioParts[1][0]}.` : (fioParts[0] ?? '');
 
   // Выхода на сервере нет: logout просто удаляет токен
@@ -71,7 +70,11 @@ export default function UserMenu() {
         aria-expanded={isOpen}
       >
         <div className={styles.userAvatar}>
-          <span className={styles.userInitials}>{initials}</span>
+          <svg className={styles.userAvatarIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
         </div>
         <span className={styles.userName}>{shortFio}</span>
         <svg

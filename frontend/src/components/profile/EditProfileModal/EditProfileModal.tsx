@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuthStore } from '../../../store';
 import { getErrorMessage } from '../../../api/http';
+import { formatPhone, toApiPhone } from '../../../utils/phone';
 import Input from '../../common/Input/Input';
 import Button from '../../common/Button/Button';
 import styles from './EditProfileModal.module.css';
@@ -20,14 +21,6 @@ const TITLES: Record<EditKind, string> = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
 
-// Приводит телефон к виду +7 (999) 123-45-67 или возвращает null, если номер неверный
-function normalizePhone(raw: string): string | null {
-  let digits = raw.replace(/\D/g, '');
-  if (digits.length === 11 && (digits[0] === '7' || digits[0] === '8')) digits = digits.slice(1);
-  if (digits.length !== 10) return null;
-  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8)}`;
-}
-
 interface Props {
   kind: EditKind;
   onClose: () => void;
@@ -40,7 +33,7 @@ export default function EditProfileModal({ kind, onClose }: Props) {
   const changePassword = useAuthStore((state) => state.changePassword);
 
   const [email, setEmail] = useState(user?.email ?? '');
-  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [phone, setPhone] = useState(formatPhone(user?.phone));
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
@@ -100,7 +93,7 @@ export default function EditProfileModal({ kind, onClose }: Props) {
         save = () => updateEmail({ email: value, current_password: currentPassword });
       }
     } else if (kind === 'phone') {
-      const value = normalizePhone(phone);
+      const value = toApiPhone(phone);
       if (!value) errors.phone = 'Введите номер из 10 цифр, например +7 (999) 123-45-67';
       if (Object.keys(errors).length === 0 && value) {
         save = () => updatePhone({ phone: value, current_password: currentPassword });
