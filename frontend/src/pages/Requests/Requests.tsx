@@ -7,8 +7,8 @@ import styles from './Requests.module.css';
 
 const STATUS_LABEL: Record<ApplicationStatus, string> = {
   new: 'В обработке',
-  processed: 'Обработано',
   done: 'Выполнено',
+  rejected: 'Отклонено',
   archive: 'Архив',
 };
 

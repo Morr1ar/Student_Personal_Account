@@ -1,16 +1,28 @@
 import { Fragment, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useDisciplinesStore } from '../../store';
-import { CONTROL_MAX, fmt, getStats } from '../../utils/grades';
-import type { Lesson, LessonKind } from '../../types/discipline';
 import StateMessage from '../../components/common/StateMessage/StateMessage';
+import { fmt, getProgress } from '../../utils/grades';
+import type { Lesson, LessonKind, ScorePartKey } from '../../types/discipline';
 import styles from './GradeDetails.module.css';
 
 const STATUS_TEXT = {
   attended: 'Посетил',
   missed: 'Пропустил',
   upcoming: 'Впереди',
+  unmarked: 'Не отмечено',
 } as const;
+
+// Цвета составляющих БРС (подписи и порядок приходят с сервера)
+const PART_COLORS: Record<ScorePartKey, string> = {
+  current: '#8b5cf6',
+  attendance: '#22c55e',
+  semester: '#3b82f6',
+  labor: '#f59e0b',
+  achievements: '#ec4899',
+  additional: '#14b8a6',
+};
+const FALLBACK_COLOR = '#9ca3af';
 
 function formatLessonDate(iso: string) {
   const date = new Date(iso);
@@ -21,27 +33,30 @@ function formatLessonDate(iso: string) {
 
 export default function GradeDetails() {
   const { id } = useParams<{ id: string }>();
-  const { disciplines, isLoading, error, fetchDisciplines } = useDisciplinesStore();
+  const { details, isLoadingDetails, detailsError, fetchDetails } = useDisciplinesStore();
 
   useEffect(() => {
-    fetchDisciplines();
-  }, [fetchDisciplines]);
+    if (id) fetchDetails(id);
+  }, [id, fetchDetails]);
 
-  const discipline = disciplines.find((d) => d.id === id);
+  // В сторе может лежать ранее открытая дисциплина: берём её, только если это та же
+  const discipline = details && details.id === id ? details : null;
 
   if (!discipline) {
     return (
       <div className={styles.page}>
         <Link to="/grades" className={styles.back}>← К успеваемости</Link>
-        {isLoading ? <StateMessage>Загрузка...</StateMessage>
-          : error ? <StateMessage error>{error}</StateMessage>
-          : <StateMessage>Дисциплина не найдена</StateMessage>}
+        {detailsError ? (
+          <StateMessage error>{detailsError}</StateMessage>
+        ) : (
+          isLoadingDetails && <StateMessage>Загрузка...</StateMessage>
+        )}
       </div>
     );
   }
 
-  const { name, type, maxScore, passScore, attendanceMax, controls, lessons } = discipline;
-  const s = getStats(discipline);
+  const { name, type, score, maxScore, passScore, pointsPerVisit, scoreParts, lessons } = discipline;
+  const progress = getProgress(discipline);
 
   const isCredit = type === 'credit';
   const passLabel = isCredit ? 'Зачтено' : '3';
@@ -49,15 +64,9 @@ export default function GradeDetails() {
   const pct = (value: number) => Math.min(100, (value / maxScore) * 100);
   const lessonPct = (count: number) => (lessons.length ? (count / lessons.length) * 100 : 0);
 
-  // Составляющие БРС (порядок = порядок на шкале)
-  const parts = [
-    { key: 'current', label: 'Текущий контроль', value: controls.current, max: CONTROL_MAX.current, color: '#8b5cf6' },
-    { key: 'attendance', label: 'Посещения', value: s.attendancePoints, max: attendanceMax, color: '#22c55e' },
-    { key: 'semester', label: 'Семестровый контроль', value: controls.semester, max: CONTROL_MAX.semester, color: '#3b82f6' },
-    { key: 'labor', label: 'Трудовая деятельность', value: controls.labor, max: CONTROL_MAX.labor, color: '#f59e0b' },
-    { key: 'achievements', label: 'Достижения', value: controls.achievements, max: CONTROL_MAX.achievements, color: '#ec4899' },
-    { key: 'additional', label: 'Дополнительные', value: controls.additional, max: CONTROL_MAX.additional, color: '#14b8a6' },
-  ];
+  const attended = lessons.filter((l) => l.status === 'attended').length;
+  const missed = lessons.filter((l) => l.status === 'missed').length;
+  const unmarked = lessons.filter((l) => l.status === 'unmarked').length;
 
   const kindStats = (kind: LessonKind) => {
     const list = lessons.filter((l) => l.kind === kind);
@@ -81,7 +90,7 @@ export default function GradeDetails() {
           {/* Блок 1: итог */}
           <section className={styles.card}>
             <div className={styles.summaryTop}>
-              <span className={styles.bigScore}>{fmt(s.score)}</span>
+              <span className={styles.bigScore}>{fmt(score)}</span>
               <span className={`${styles.badge} ${isCredit ? styles.badgeCredit : styles.badgeExam}`}>
                 {isCredit ? 'зач' : 'экз'}
               </span>
@@ -90,16 +99,16 @@ export default function GradeDetails() {
             <dl className={styles.stats}>
               <div className={styles.stat}>
                 <dt className={styles.statLabel}>За одно посещение</dt>
-                <dd className={styles.statValue}>+{fmt(s.pointsPerVisit)}</dd>
+                <dd className={styles.statValue}>+{fmt(pointsPerVisit)}</dd>
               </div>
               <div className={styles.stat}>
                 <dt className={styles.statLabel}>Ещё можно за посещения</dt>
-                <dd className={styles.statValue}>+{fmt(s.attendanceLeft)}</dd>
+                <dd className={styles.statValue}>+{fmt(progress.attendanceLeft)}</dd>
               </div>
               <div className={styles.stat}>
                 <dt className={styles.statLabel}>До «{passLabel}» нужно</dt>
-                <dd className={`${styles.statValue} ${s.passed ? styles.done : ''}`}>
-                  {s.passed ? 'набрано' : `ещё ${fmt(s.toPass)}`}
+                <dd className={`${styles.statValue} ${progress.passed ? styles.done : ''}`}>
+                  {progress.passed ? 'набрано' : `ещё ${fmt(progress.toPass)}`}
                 </dd>
               </div>
             </dl>
@@ -109,7 +118,7 @@ export default function GradeDetails() {
           <section className={styles.card}>
             <div className={styles.rowBetween}>
               <span className={styles.muted}>БРС</span>
-              <strong>{fmt(s.score)} из {fmt(maxScore)}</strong>
+              <strong>{fmt(score)} из {fmt(maxScore)}</strong>
             </div>
 
             <div className={styles.scaleWrap}>
@@ -122,13 +131,16 @@ export default function GradeDetails() {
               <div
                 className={styles.scale}
                 role="img"
-                aria-label={`Набрано ${fmt(s.score)} баллов из ${fmt(maxScore)}`}
+                aria-label={`Набрано ${fmt(score)} баллов из ${fmt(maxScore)}`}
               >
-                {parts.map((p) => (
+                {scoreParts.map((p) => (
                   <Fragment key={p.key}>
-                    <div className={styles.segment} style={{ width: `${pct(p.value)}%`, background: p.color }} />
-                    {p.key === 'attendance' && s.attendanceLeft > 0 && (
-                      <div className={styles.segmentHatched} style={{ width: `${pct(s.attendanceLeft)}%` }} />
+                    <div
+                      className={styles.segment}
+                      style={{ width: `${pct(p.score)}%`, background: PART_COLORS[p.key] ?? FALLBACK_COLOR }}
+                    />
+                    {p.key === 'attendance' && progress.attendanceLeft > 0 && (
+                      <div className={styles.segmentHatched} style={{ width: `${pct(progress.attendanceLeft)}%` }} />
                     )}
                   </Fragment>
                 ))}
@@ -136,11 +148,15 @@ export default function GradeDetails() {
             </div>
 
             <ul className={styles.legend}>
-              {parts.map((p) => (
-                <li key={p.key} className={styles.legendItem} style={{ borderLeftColor: p.color }}>
+              {scoreParts.map((p) => (
+                <li
+                  key={p.key}
+                  className={styles.legendItem}
+                  style={{ borderLeftColor: PART_COLORS[p.key] ?? FALLBACK_COLOR }}
+                >
                   <span className={styles.legendLabel}>{p.label}</span>
                   <strong className={styles.legendValue}>
-                    {fmt(p.value)} из {fmt(p.max)}
+                    {fmt(p.score)} из {fmt(p.max)}
                   </strong>
                 </li>
               ))}
@@ -158,12 +174,13 @@ export default function GradeDetails() {
           <section className={styles.card}>
             <div className={styles.rowBetween}>
               <span className={styles.muted}>Посещения</span>
-              <strong>{s.attended} из {lessons.length}</strong>
+              <strong>{attended} из {lessons.length}</strong>
             </div>
 
             <div className={styles.attendanceBar}>
-              <div style={{ width: `${lessonPct(s.attended)}%`, background: '#22c55e' }} />
-              <div style={{ width: `${lessonPct(s.missed)}%`, background: '#ef4444' }} />
+              <div style={{ width: `${lessonPct(attended)}%`, background: '#22c55e' }} />
+              <div style={{ width: `${lessonPct(missed)}%`, background: '#ef4444' }} />
+              <div style={{ width: `${lessonPct(unmarked)}%`, background: '#f59e0b' }} />
             </div>
 
             <div className={styles.kindGrid}>

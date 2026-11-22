@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom';
-import { fmt, getStats } from '../../../utils/grades';
-import type { Discipline } from '../../../types/discipline';
+import type { DisciplineSummary } from '../../../types/discipline';
+import { fmt, getProgress } from '../../../utils/grades';
 import styles from './DisciplineCard.module.css';
 
-export default function DisciplineCard({ discipline }: { discipline: Discipline }) {
-  const { id, name, type, maxScore, passScore } = discipline;
-  const s = getStats(discipline);
+export default function DisciplineCard({ discipline }: { discipline: DisciplineSummary }) {
+  const { id, name, type, score, maxScore, passScore, pointsPerVisit } = discipline;
+  const progress = getProgress(discipline);
 
   const isCredit = type === 'credit';
   const passLabel = isCredit ? 'Зачтено' : '3';
 
-  const scorePercent = Math.min(100, (s.score / maxScore) * 100);
+  const scorePercent = Math.min(100, (score / maxScore) * 100);
   const passPercent = Math.min(100, (passScore / maxScore) * 100);
 
   return (
@@ -24,7 +24,7 @@ export default function DisciplineCard({ discipline }: { discipline: Discipline 
       <div className={styles.scoreRow}>
         <span className={styles.scoreLabel}>БРС</span>
         <span className={styles.scoreValue}>
-          {fmt(s.score)} из {fmt(maxScore)}
+          {fmt(score)} из {fmt(maxScore)}
         </span>
       </div>
 
@@ -33,11 +33,11 @@ export default function DisciplineCard({ discipline }: { discipline: Discipline 
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={maxScore}
-        aria-valuenow={s.score}
+        aria-valuenow={score}
         aria-label={`Баллы по дисциплине ${name}`}
       >
         <div
-          className={`${styles.progressFill} ${s.passed ? styles.progressFillPassed : ''}`}
+          className={`${styles.progressFill} ${progress.passed ? styles.progressFillPassed : ''}`}
           style={{ width: `${scorePercent}%` }}
         />
         <div className={styles.threshold} style={{ left: `${passPercent}%` }}>
@@ -48,18 +48,18 @@ export default function DisciplineCard({ discipline }: { discipline: Discipline 
       <dl className={styles.stats}>
         <div className={styles.stat}>
           <dt className={styles.statLabel}>За одно посещение</dt>
-          <dd className={styles.statValue}>+{fmt(s.pointsPerVisit)}</dd>
+          <dd className={styles.statValue}>+{fmt(pointsPerVisit)}</dd>
         </div>
 
         <div className={styles.stat}>
           <dt className={styles.statLabel}>Ещё можно за посещения</dt>
-          <dd className={styles.statValue}>+{fmt(s.attendanceLeft)}</dd>
+          <dd className={styles.statValue}>+{fmt(progress.attendanceLeft)}</dd>
         </div>
 
         <div className={styles.stat}>
           <dt className={styles.statLabel}>До «{passLabel}» нужно</dt>
-          <dd className={`${styles.statValue} ${s.passed ? styles.statValueDone : ''}`}>
-            {s.passed ? 'набрано' : `ещё ${fmt(s.toPass)}`}
+          <dd className={`${styles.statValue} ${progress.passed ? styles.statValueDone : ''}`}>
+            {progress.passed ? 'набрано' : `ещё ${fmt(progress.toPass)}`}
           </dd>
         </div>
       </dl>

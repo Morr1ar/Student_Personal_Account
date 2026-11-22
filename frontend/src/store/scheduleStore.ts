@@ -1,25 +1,33 @@
 import { create } from 'zustand';
 import { scheduleApi } from '../api/schedule';
 import { getErrorMessage } from '../api/http';
-import type { ScheduleLesson } from '../types/timetable';
+import type { ScheduleWeek } from '../types/timetable';
 
 interface ScheduleState {
-  lessons: ScheduleLesson[];
+  week: ScheduleWeek | null; // последняя загруженная неделя
   isLoading: boolean;
   error: string | null;
-  fetchSchedule: () => Promise<void>;
+  fetchWeek: (weekStart: string) => Promise<void>;
 }
 
+// Если студент быстро листает недели, ответы могут прийти не по порядку.
+// Принимаем только ответ на самый последний запрос.
+let latestWeekStart = '';
+
 export const useScheduleStore = create<ScheduleState>((set) => ({
-  lessons: [],
+  week: null,
   isLoading: true,
   error: null,
 
-  fetchSchedule: async () => {
+  fetchWeek: async (weekStart) => {
+    latestWeekStart = weekStart;
     set({ isLoading: true, error: null });
     try {
-      set({ lessons: await scheduleApi.getLessons(), isLoading: false });
+      const week = await scheduleApi.getWeek(weekStart);
+      if (latestWeekStart !== weekStart) return;
+      set({ week, isLoading: false });
     } catch (e) {
+      if (latestWeekStart !== weekStart) return;
       set({ error: getErrorMessage(e, 'Не удалось загрузить расписание'), isLoading: false });
     }
   },
