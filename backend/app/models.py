@@ -1,16 +1,12 @@
-"""SQLAlchemy ORM models, derived from backend/alembic/versions.
+"""SQLAlchemy 2.0 модели. Соответствуют миграциям 9391b464bf67 (схема) и далее."""
 
-Two live migrations define the schema:
-  * a4782c562599_initial_commit_create_db_structure.py  (academic structure)
-  * 6d1f9a2b7c31_add_auth_roles_and_profiles.py        (auth, roles, profiles, revoke)
-Tables are bigint identity PKs; datetimes are timestamptz; enum columns are
-enforced with CHECK constraints. Everything below mirrors those migrations.
-"""
+import datetime as dt
+import enum
+from decimal import Decimal
+from typing import List, Optional
 
-from datetime import datetime
-
+import sqlalchemy as sa
 from sqlalchemy import (
-    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -20,657 +16,456 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
-    SmallInteger,
     String,
+    Table,
     Text,
+    Time,
     UniqueConstraint,
-    func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import relationship
-
-from backend.app.database import Base
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
-# --------------------------------------------------------------------------- #
-#  Academic structure (migration a4782c562599)                                 #
-# --------------------------------------------------------------------------- #
-class Faculty(Base):
-    __tablename__ = "faculty"
-
-    id = Column(BigInteger, primary_key=True)
-    name = Column(String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("name", name="uq_faculty_name"),)
-
-    directions = relationship("Direction", back_populates="faculty")
+class Base(DeclarativeBase):
+    pass
 
 
-class Direction(Base):
-    __tablename__ = "direction"
-
-    id = Column(BigInteger, primary_key=True)
-    faculty_id = Column(BigInteger, ForeignKey("faculty.id"), nullable=False)
-    code = Column(String(255), nullable=False)
-    name = Column(String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("code", name="uq_direction_code"),)
-
-    faculty = relationship("Faculty", back_populates="directions")
+# ======================= ENUM =======================
+def pg_enum(cls: type[enum.Enum], name: str) -> sa.Enum:
+    """В БД хранятся значения (value) членов enum, имена типов — как в миграции."""
+    return sa.Enum(cls, name=name, values_callable=lambda e: [m.value for m in e])
 
 
-class StudyInfo(Base):
-    __tablename__ = "study_info"
-
-    id = Column(BigInteger, primary_key=True)
-    forming_unit = Column(String(255), nullable=False)
-    issuing_unit = Column(String(255), nullable=False)
-    specialty = Column(String(255), nullable=False)
-    form_of_study = Column(String(255), nullable=False)
-
-    __table_args__ = (
-        CheckConstraint(
-            "form_of_study IN ('Очные', 'Очно-заочная', 'Заочная')",
-            name="chk_study_info_form_of_study",
-        ),
-    )
+class Sex(str, enum.Enum):
+    male = "male"
+    female = "female"
 
 
-class StudyGroup(Base):
-    __tablename__ = "study_group"
-
-    id = Column(BigInteger, primary_key=True)
-    direction_id = Column(BigInteger, ForeignKey("direction.id"), nullable=False)
-    study_info_id = Column(BigInteger, ForeignKey("study_info.id"), nullable=False)
-    program_code = Column(String(255), nullable=False)
-    number = Column(SmallInteger, nullable=False)
-    admission_year = Column(SmallInteger, nullable=False)
-
-    __table_args__ = (
-        CheckConstraint("number BETWEEN 1 AND 99", name="chk_study_group_number"),
-        UniqueConstraint(
-            "program_code", "number", "admission_year", name="uq_study_group"
-        ),
-    )
-
-    direction = relationship("Direction", foreign_keys=[direction_id])
-    study_info = relationship("StudyInfo", foreign_keys=[study_info_id])
+class LearningType(str, enum.Enum):
+    budget = "budget"
+    target = "target"
+    paid = "paid"
 
 
-class LoginData(Base):
-    __tablename__ = "login_data"
+class StudentStatus(str, enum.Enum):
+    active = "active"
+    expelled = "expelled"
+    graduate = "graduate"
+    academic_leave = "academic_leave"
 
-    login_id = Column(BigInteger, primary_key=True)
-    login = Column(String(255), nullable=False)
-    password_hash = Column(String(255), nullable=False)
 
-    __table_args__ = (UniqueConstraint("login", name="uq_login_data_login"),)
+class FormObucheniya(str, enum.Enum):
+    full_time = "full_time"
+    part_time = "part_time"
+    extramural = "extramural"
+
+
+class LessonKind(str, enum.Enum):
+    lecture = "lecture"
+    practice = "practice"
+    lab = "lab"
+
+
+class GroupPredmetType(str, enum.Enum):
+    credit = "credit"
+    exam = "exam"
+
+
+class DisciplineLessonKind(str, enum.Enum):
+    lecture = "lecture"
+    practice = "practice"
+
+
+class AttendanceStatus(str, enum.Enum):
+    attended = "attended"
+    missed = "missed"
+
+
+class ScoreKey(str, enum.Enum):
+    current = "current"
+    attendance = "attendance"
+    semester = "semester"
+    labor = "labor"
+    achievements = "achievements"
+    additional = "additional"
+
+
+class UvedomlenieType(str, enum.Enum):
+    news = "news"
+    deadline = "deadline"
+    schedule_change = "schedule_change"
+    request_status = "request_status"
+    system = "system"
+
+
+class UvedomleniePriority(str, enum.Enum):
+    low = "low"
+    normal = "normal"
+    high = "high"
+
+
+class ZayavleniyaStatus(str, enum.Enum):
+    new = "new"
+    done = "done"
+    rejected = "rejected"
+    archive = "archive"
+
+
+# ======================= ПОЛЬЗОВАТЕЛИ И ГРУППЫ =======================
+# Связь студент <-> группа: один студент — одна группа (UNIQUE(student_id)).
+students_groups = Table(
+    "students_groups",
+    Base.metadata,
+    Column(
+        "student_id",
+        Integer,
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "group_id", Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False
+    ),
+    sa.PrimaryKeyConstraint("student_id", "group_id", name="pk_students_groups"),
+    UniqueConstraint("student_id", name="uq_students_groups_student_id"),
+    Index("ix_students_groups_group_id", "group_id"),
+)
 
 
 class Student(Base):
-    __tablename__ = "student"
-
-    student_id = Column(BigInteger, primary_key=True)
-    login_id = Column(
-        BigInteger,
-        ForeignKey("login_data.login_id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    last_name = Column(String(255), nullable=False)
-    first_name = Column(String(255), nullable=False)
-    middle_name = Column(String(255), nullable=True)
-    sex = Column(String(255), nullable=False)
-    phone_number = Column(String(255), nullable=True)
-    email = Column(String(255), nullable=False)
-    birth_date = Column(Date, nullable=False)
-    group_id = Column(BigInteger, ForeignKey("study_group.id"), nullable=False)
-    account_number = Column(String(255), nullable=False)
-    status = Column(String(255), nullable=False, server_default="Учения")
-    learning_type = Column(String(255), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-
+    __tablename__ = "students"
     __table_args__ = (
-        CheckConstraint("sex IN ('М', 'Ж')", name="chk_student_sex"),
+        UniqueConstraint("login", name="uq_students_login"),
+        UniqueConstraint("student_card_number", name="uq_students_student_card_number"),
         CheckConstraint(
-            "status IN ('Учения', 'Академ', 'Отчислен', 'Выпускник')",
-            name="chk_student_status",
+            "personal_email <> login", name="ck_students_personal_email_not_login"
         ),
-        CheckConstraint(
-            "learning_type IN ('Платный', 'Бесплатный', 'Целевое')",
-            name="chk_student_learning_type",
-        ),
-        UniqueConstraint("phone_number", name="uq_student_phone"),
-        UniqueConstraint("email", name="uq_student_email"),
-        UniqueConstraint("account_number", name="uq_student_account_number"),
-        UniqueConstraint("login_id", name="uq_student_login_id"),
     )
 
-    login_data = relationship("LoginData", foreign_keys=[login_id])
-    group = relationship("StudyGroup", foreign_keys=[group_id])
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    login: Mapped[str] = mapped_column(String(255))
+    password_hashed: Mapped[str] = mapped_column(String(255))
+    personal_email: Mapped[str] = mapped_column(String(255))
+    student_card_number: Mapped[Optional[str]] = mapped_column(String(64))
+    phone_number: Mapped[str] = mapped_column(String(32))
+    date_of_birth: Mapped[dt.date] = mapped_column(Date)
+    sex: Mapped[Sex] = mapped_column(pg_enum(Sex, "sex_enum"))
+    learning_type: Mapped[LearningType] = mapped_column(
+        pg_enum(LearningType, "learning_type_enum")
+    )
+    first_name: Mapped[str] = mapped_column(String(100))
+    middle_name: Mapped[Optional[str]] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+    status: Mapped[StudentStatus] = mapped_column(
+        pg_enum(StudentStatus, "student_status_enum"),
+        server_default=StudentStatus.active.value,
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, server_default=sa.func.now()
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, server_default=sa.func.now(), onupdate=sa.func.now()
+    )
+
+    group: Mapped[Optional["Group"]] = relationship(
+        secondary=students_groups, back_populates="students", uselist=False
+    )
+    attendance: Mapped[List["LessonAttendance"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan", passive_deletes=True
+    )
+    score_parts: Mapped[List["ScorePart"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan", passive_deletes=True
+    )
+    debts: Mapped[List["AcademZadolhenost"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan", passive_deletes=True
+    )
+    notifications: Mapped[List["StudentUvedomlenie"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan", passive_deletes=True
+    )
+    zayavleniya: Mapped[List["Zayavlenie"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def full_name(self) -> str:
+        parts = [self.last_name, self.first_name, self.middle_name]
+        return " ".join(p for p in parts if p)
 
 
-class Employee(Base):
-    __tablename__ = "employee"
+class Group(Base):
+    __tablename__ = "groups"
 
-    id = Column(BigInteger, primary_key=True)
-    last_name = Column(String(255), nullable=False)
-    first_name = Column(String(255), nullable=False)
-    middle_name = Column(String(255), nullable=True)
-    position = Column(String(255), nullable=False)
-    email = Column(String(255), nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(64))  # 'ИКБО-11-24'
+    course: Mapped[int] = mapped_column(Integer)
+    form_podrazd: Mapped[str] = mapped_column(String(255))  # институт/факультет
+    vip_podrazd: Mapped[str] = mapped_column(String(255))  # кафедра
+    napravlenie_podgotovki: Mapped[str] = mapped_column(String(255))  # направление
+    form_obucheniya: Mapped[FormObucheniya] = mapped_column(
+        pg_enum(FormObucheniya, "form_obucheniya_enum")
+    )
 
-    __table_args__ = (UniqueConstraint("email", name="uq_employee_email"),)
+    students: Mapped[List[Student]] = relationship(
+        secondary=students_groups, back_populates="group"
+    )
+    schedule_lessons: Mapped[List["ScheduleLesson"]] = relationship(
+        back_populates="group"
+    )
+    group_predmets: Mapped[List["GroupPredmet"]] = relationship(back_populates="group")
+
+
+# ======================= РАСПИСАНИЕ =======================
+class Semester(Base):
+    __tablename__ = "semesters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255))
+    start_date: Mapped[dt.date] = mapped_column(Date)
+    end_date: Mapped[dt.date] = mapped_column(Date)
 
 
 class Teacher(Base):
-    __tablename__ = "teacher"
+    __tablename__ = "teachers"
 
-    teacher_id = Column(BigInteger, primary_key=True)
-    login_id = Column(
-        BigInteger,
-        ForeignKey("login_data.login_id", ondelete="CASCADE"),
-        nullable=False,
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    first_name: Mapped[str] = mapped_column(String(100))
+    middle_name: Mapped[Optional[str]] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+
+    schedule_lessons: Mapped[List["ScheduleLesson"]] = relationship(
+        back_populates="teacher"
     )
-    last_name = Column(String(255), nullable=False)
-    first_name = Column(String(255), nullable=False)
-    middle_name = Column(String(255), nullable=True)
-    birth_date = Column(Date, nullable=False)
-    email = Column(String(255), nullable=False)
 
+
+class Predmet(Base):
+    __tablename__ = "predmet"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255))
+
+
+class ScheduleLesson(Base):
+    __tablename__ = "schedule_lessons"
     __table_args__ = (
-        UniqueConstraint("email", name="uq_teacher_email"),
-        UniqueConstraint("login_id", name="uq_teacher_login_id"),
+        Index("ix_schedule_lessons_group_date", "group_id", "date"),
+        Index("ix_schedule_lessons_teacher_id", "teacher_id"),
     )
 
-    login_data = relationship("LoginData", foreign_keys=[login_id])
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"))
+    predmet_id: Mapped[int] = mapped_column(ForeignKey("predmet.id"))
+    teacher_id: Mapped[int] = mapped_column(ForeignKey("teachers.id"))
+    date: Mapped[dt.date] = mapped_column(Date)
+    start_time: Mapped[dt.time] = mapped_column(Time)
+    end_time: Mapped[dt.time] = mapped_column(Time)
+    kind: Mapped[LessonKind] = mapped_column(pg_enum(LessonKind, "lesson_kind_enum"))
+    room: Mapped[str] = mapped_column(String(64))
+    building: Mapped[str] = mapped_column(String(64))
+    is_cancelled: Mapped[bool] = mapped_column(Boolean, server_default=sa.false())
+
+    group: Mapped[Group] = relationship(back_populates="schedule_lessons")
+    predmet: Mapped[Predmet] = relationship()
+    teacher: Mapped[Teacher] = relationship(back_populates="schedule_lessons")
 
 
-class Admin(Base):
-    __tablename__ = "admin"
-
-    admin_id = Column(BigInteger, primary_key=True)
-    login_id = Column(
-        BigInteger,
-        ForeignKey("login_data.login_id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-
-    __table_args__ = (UniqueConstraint("login_id", name="uq_admin_login_id"),)
-
-    login_data = relationship("LoginData", foreign_keys=[login_id])
-
-
-class Department(Base):
-    __tablename__ = "department"
-
-    id = Column(BigInteger, primary_key=True)
-    head_id = Column(BigInteger, ForeignKey("teacher.teacher_id"), nullable=True)
-    faculty_id = Column(BigInteger, ForeignKey("faculty.id"), nullable=False)
-    name = Column(String(255), nullable=False)
-    abbreviation = Column(String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("abbreviation", name="uq_department_abbreviation"),)
-
-    head = relationship("Teacher", foreign_keys=[head_id])
-    faculty = relationship("Faculty", foreign_keys=[faculty_id])
-
-
-class Subject(Base):
-    __tablename__ = "subject"
-
-    id = Column(BigInteger, primary_key=True)
-    name = Column(String(255), nullable=False)
-    department_id = Column(BigInteger, ForeignKey("department.id"), nullable=False)
-
-    department = relationship("Department", foreign_keys=[department_id])
-
-
-class JobTitle(Base):
-    __tablename__ = "job_title"
-
-    id = Column(BigInteger, primary_key=True)
-    name = Column(String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("name", name="uq_job_title_name"),)
-
-
-class TeacherDepartment(Base):
-    __tablename__ = "teacher_department"
+# ======================= ДИСЦИПЛИНЫ И УСПЕВАЕМОСТЬ =======================
+class GroupPredmet(Base):
+    __tablename__ = "group_predmet"
     __table_args__ = (
-        # composite primary key
-    )
-
-    teacher_id = Column(
-        BigInteger,
-        ForeignKey("teacher.teacher_id", ondelete="CASCADE"),
-        primary_key=True,
-        nullable=False,
-    )
-    department_id = Column(
-        BigInteger,
-        ForeignKey("department.id", ondelete="CASCADE"),
-        primary_key=True,
-        nullable=False,
-    )
-    job_title_id = Column(
-        BigInteger,
-        ForeignKey("job_title.id", ondelete="CASCADE"),
-        primary_key=True,
-        nullable=False,
-    )
-
-    teacher = relationship("Teacher", foreign_keys=[teacher_id])
-    department = relationship("Department", foreign_keys=[department_id])
-    job_title = relationship("JobTitle", foreign_keys=[job_title_id])
-
-
-class Semester(Base):
-    __tablename__ = "semester"
-
-    id = Column(BigInteger, primary_key=True)
-    academic_year = Column(SmallInteger, nullable=False)
-    number = Column(SmallInteger, nullable=False)
-    start_date = Column(Date, nullable=False)
-    end_date = Column(Date, nullable=False)
-
-    __table_args__ = (
-        CheckConstraint("number IN (1, 2)", name="chk_semester_number"),
-        CheckConstraint("end_date > start_date", name="chk_semester_dates"),
-        UniqueConstraint("academic_year", "number", name="uq_semester"),
-    )
-
-
-class StudyPlan(Base):
-    __tablename__ = "study_plan"
-
-    id = Column(BigInteger, primary_key=True)
-    direction_id = Column(BigInteger, ForeignKey("direction.id"), nullable=False)
-    subject_id = Column(BigInteger, ForeignKey("subject.id"), nullable=False)
-    admission_year = Column(SmallInteger, nullable=False)
-    semester_number = Column(SmallInteger, nullable=False)
-    control_form = Column(String(255), nullable=False)
-    lecture_hours = Column(SmallInteger, nullable=False, server_default="0")
-    practice_hours = Column(SmallInteger, nullable=False, server_default="0")
-    lab_hours = Column(SmallInteger, nullable=False, server_default="0")
-    total_hours = Column(SmallInteger, nullable=False)
-
-    __table_args__ = (
-        CheckConstraint("semester_number BETWEEN 1 AND 12", name="chk_study_plan_semester_number"),
-        CheckConstraint(
-            "control_form IN ('Экзамен', 'Зачет', 'Курсовая')",
-            name="chk_study_plan_control_form",
-        ),
         UniqueConstraint(
-            "direction_id",
-            "subject_id",
-            "admission_year",
-            "semester_number",
-            "control_form",
-            name="uq_study_plan",
-        ),
-    )
-
-    direction = relationship("Direction", foreign_keys=[direction_id])
-    subject = relationship("Subject", foreign_keys=[subject_id])
-
-
-class TeacherAssignment(Base):
-    __tablename__ = "teacher_assignment"
-
-    id = Column(BigInteger, primary_key=True)
-    teacher_id = Column(BigInteger, ForeignKey("teacher.teacher_id"), nullable=False)
-    group_id = Column(BigInteger, ForeignKey("study_group.id"), nullable=False)
-    semester_id = Column(BigInteger, ForeignKey("semester.id"), nullable=False)
-    study_plan_id = Column(BigInteger, ForeignKey("study_plan.id"), nullable=False)
-    role = Column(String(255), nullable=False)
-
-    __table_args__ = (
-        CheckConstraint("role IN ('Лектор', 'Практик', 'Лаборант')", name="chk_teacher_assignment_role"),
-        UniqueConstraint(
-            "teacher_id",
             "group_id",
+            "predmet_id",
             "semester_id",
-            "study_plan_id",
-            "role",
-            name="uq_teacher_assignment",
+            name="uq_group_predmet_group_predmet_semester",
         ),
     )
 
-    teacher = relationship("Teacher", foreign_keys=[teacher_id])
-    group = relationship("StudyGroup", foreign_keys=[group_id])
-    semester = relationship("Semester", foreign_keys=[semester_id])
-    study_plan = relationship("StudyPlan", foreign_keys=[study_plan_id])
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"))
+    predmet_id: Mapped[int] = mapped_column(ForeignKey("predmet.id"))
+    semester_id: Mapped[int] = mapped_column(ForeignKey("semesters.id"))
+    type: Mapped[GroupPredmetType] = mapped_column(
+        pg_enum(GroupPredmetType, "group_predmet_type_enum")
+    )
+    max_score: Mapped[int] = mapped_column(Integer, server_default="130")
+    pass_score: Mapped[int] = mapped_column(Integer, server_default="40")
+    # points_per_visit не хранится — считается на лету
+
+    group: Mapped[Group] = relationship(back_populates="group_predmets")
+    predmet: Mapped[Predmet] = relationship()
+    semester: Mapped[Semester] = relationship()
+    lessons: Mapped[List["DisciplineLesson"]] = relationship(
+        back_populates="group_predmet",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    score_parts: Mapped[List["ScorePart"]] = relationship(
+        back_populates="group_predmet",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
-class CurrentGrade(Base):
-    __tablename__ = "current_grade"
-
-    id = Column(BigInteger, primary_key=True)
-    student_id = Column(BigInteger, ForeignKey("student.student_id"), nullable=False)
-    study_plan_id = Column(BigInteger, ForeignKey("study_plan.id"), nullable=False)
-    teacher_id = Column(BigInteger, ForeignKey("teacher.teacher_id"), nullable=True)
-    work_type = Column(String(255), nullable=False)
-    points = Column(Numeric(5, 2), nullable=False)
-    max_points = Column(Numeric(5, 2), nullable=False)
-    obtained_date = Column(Date, nullable=False)
-
+class DisciplineLesson(Base):
+    __tablename__ = "discipline_lessons"
     __table_args__ = (
-        CheckConstraint("points >= 0", name="chk_current_grade_points"),
-        CheckConstraint("points <= max_points", name="chk_current_grade_max_points"),
-        Index("idx_current_grade_student_plan", "student_id", "study_plan_id"),
+        Index("ix_discipline_lessons_group_predmet_id", "group_predmet_id"),
     )
 
-    student = relationship("Student", foreign_keys=[student_id])
-    study_plan = relationship("StudyPlan", foreign_keys=[study_plan_id])
-    teacher = relationship("Teacher", foreign_keys=[teacher_id])
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_predmet_id: Mapped[int] = mapped_column(
+        ForeignKey("group_predmet.id", ondelete="CASCADE")
+    )
+    date: Mapped[dt.datetime] = mapped_column(DateTime)
+    kind: Mapped[DisciplineLessonKind] = mapped_column(
+        pg_enum(DisciplineLessonKind, "discipline_lesson_kind_enum")
+    )
+
+    group_predmet: Mapped[GroupPredmet] = relationship(back_populates="lessons")
+    attendance: Mapped[List["LessonAttendance"]] = relationship(
+        back_populates="lesson", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
-class FinalGrade(Base):
-    __tablename__ = "final_grade"
+class LessonAttendance(Base):
+    """Если записи нет и дата занятия в будущем — статус upcoming (считается на лету)."""
 
-    id = Column(BigInteger, primary_key=True)
-    student_id = Column(BigInteger, ForeignKey("student.student_id"), nullable=False)
-    study_plan_id = Column(BigInteger, ForeignKey("study_plan.id"), nullable=False)
-    total_points = Column(Numeric(5, 2), nullable=True)
-    result = Column(String(255), nullable=False)
-    grade = Column(SmallInteger, nullable=True)
-    graded_date = Column(Date, nullable=False)
+    __tablename__ = "lesson_attendance"
+    __table_args__ = (Index("ix_lesson_attendance_student_id", "student_id"),)
 
+    lesson_id: Mapped[int] = mapped_column(
+        ForeignKey("discipline_lessons.id", ondelete="CASCADE"), primary_key=True
+    )
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[AttendanceStatus] = mapped_column(
+        pg_enum(AttendanceStatus, "attendance_status_enum")
+    )
+
+    lesson: Mapped[DisciplineLesson] = relationship(back_populates="attendance")
+    student: Mapped[Student] = relationship(back_populates="attendance")
+
+
+class ScorePart(Base):
+    __tablename__ = "score_parts"
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_predmet_id: Mapped[int] = mapped_column(
+        ForeignKey("group_predmet.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[ScoreKey] = mapped_column(
+        pg_enum(ScoreKey, "score_part_key_enum"), primary_key=True
+    )
+    label: Mapped[str] = mapped_column(String(255))
+    score: Mapped[Decimal] = mapped_column(Numeric(6, 2), server_default="0")
+    max: Mapped[int] = mapped_column(Integer)
+
+    student: Mapped[Student] = relationship(back_populates="score_parts")
+    group_predmet: Mapped[GroupPredmet] = relationship(back_populates="score_parts")
+
+
+class AcademZadolhenost(Base):
+    """Академическая задолженность. closed_at IS NULL — долг не закрыт."""
+
+    __tablename__ = "academ_zadolhenosti"
+    __table_args__ = (Index("ix_academ_zadolhenosti_user_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    predmet_id: Mapped[int] = mapped_column(ForeignKey("predmet.id"))
+    srok_sdaci: Mapped[dt.date] = mapped_column(Date)
+    semester_id: Mapped[int] = mapped_column(ForeignKey("semesters.id"))
+    closed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime)
+
+    student: Mapped[Student] = relationship(back_populates="debts")
+    predmet: Mapped[Predmet] = relationship()
+    semester: Mapped[Semester] = relationship()
+
+
+# ======================= НОВОСТИ И УВЕДОМЛЕНИЯ =======================
+class News(Base):
+    __tablename__ = "news"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, server_default=sa.func.now()
+    )
+
+
+class Uvedomlenie(Base):
+    __tablename__ = "uvedomlenie"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, server_default=sa.func.now()
+    )
+    type: Mapped[UvedomlenieType] = mapped_column(
+        pg_enum(UvedomlenieType, "uvedomlenie_type_enum")
+    )
+    priority: Mapped[UvedomleniePriority] = mapped_column(
+        pg_enum(UvedomleniePriority, "uvedomlenie_priority_enum"),
+        server_default=UvedomleniePriority.normal.value,
+    )
+    link: Mapped[Optional[str]] = mapped_column(String(512))
+
+    recipients: Mapped[List["StudentUvedomlenie"]] = relationship(
+        back_populates="uvedomlenie", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class StudentUvedomlenie(Base):
+    __tablename__ = "students_uvedomlenie"
+    __table_args__ = (Index("ix_students_uvedomlenie_user_id", "user_id"),)
+
+    uvedomlenie_id: Mapped[int] = mapped_column(
+        ForeignKey("uvedomlenie.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    )
+    is_read: Mapped[bool] = mapped_column(Boolean, server_default=sa.false())
+
+    uvedomlenie: Mapped[Uvedomlenie] = relationship(back_populates="recipients")
+    student: Mapped[Student] = relationship(back_populates="notifications")
+
+
+# ======================= ЗАЯВЛЕНИЯ =======================
+class ZayavleniyaType(Base):
+    __tablename__ = "zayavleniya_type"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=sa.true())
+
+
+class Zayavlenie(Base):
+    __tablename__ = "zayavleniya"
     __table_args__ = (
-        CheckConstraint("result IN ('Зачет', 'Незачет', 'Не допущен')", name="chk_final_grade_result"),
-        CheckConstraint("grade IS NULL OR grade IN (2, 3, 4, 5)", name="chk_final_grade_grade"),
-        UniqueConstraint("student_id", "study_plan_id", name="uq_final_grade"),
+        UniqueConstraint("number", name="uq_zayavleniya_number"),
+        Index("ix_zayavleniya_user_id", "user_id"),
     )
 
-    student = relationship("Student", foreign_keys=[student_id])
-    study_plan = relationship("StudyPlan", foreign_keys=[study_plan_id])
-
-
-class Debt(Base):
-    __tablename__ = "debt"
-
-    id = Column(BigInteger, primary_key=True)
-    student_id = Column(BigInteger, ForeignKey("student.student_id"), nullable=False)
-    study_plan_id = Column(BigInteger, ForeignKey("study_plan.id"), nullable=False)
-    semester_id = Column(BigInteger, ForeignKey("semester.id"), nullable=False)
-    status = Column(String(255), nullable=False)
-    obtained_date = Column(Date, nullable=False)
-    planned_conversion_date = Column(Date, nullable=False)
-    actual_conversion_date = Column(Date, nullable=True)
-    closed_date = Column(Date, nullable=True)
-
-    __table_args__ = (
-        CheckConstraint("status IN ('Семестровый', 'Годовой', 'Закрыт')", name="chk_debt_status"),
-        # partial unique: active debts only
-        Index(
-            "uq_debt_active",
-            "student_id",
-            "study_plan_id",
-            unique=True,
-            postgresql_where=status != "Закрыт",
-        ),
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    number: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    zayavleniya_type_id: Mapped[int] = mapped_column(ForeignKey("zayavleniya_type.id"))
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, server_default=sa.func.now()
     )
-
-    student = relationship("Student", foreign_keys=[student_id])
-    study_plan = relationship("StudyPlan", foreign_keys=[study_plan_id])
-    semester = relationship("Semester", foreign_keys=[semester_id])
-
-
-class Retake(Base):
-    __tablename__ = "retake"
-
-    id = Column(BigInteger, primary_key=True)
-    debt_id = Column(BigInteger, ForeignKey("debt.id"), nullable=False)
-    attempt_number = Column(SmallInteger, nullable=False)
-    teacher_id = Column(BigInteger, ForeignKey("teacher.teacher_id"), nullable=True)
-    commission = Column(Boolean, nullable=False, server_default="false")
-    date = Column(Date, nullable=False)
-    points = Column(Numeric(5, 2), nullable=True)
-    result = Column(String(255), nullable=False)
-
-    __table_args__ = (
-        CheckConstraint("attempt_number >= 1", name="chk_retake_attempt_number"),
-        CheckConstraint("result IN ('Зачет', 'Незачет', 'Не явился')", name="chk_retake_result"),
-        UniqueConstraint("debt_id", "attempt_number", name="uq_retake"),
+    # при создании = created_at; меняется только при изменении заявления, не при чтении
+    latest_update: Mapped[dt.datetime] = mapped_column(
+        DateTime, server_default=sa.func.now(), onupdate=sa.func.now()
     )
-
-    debt = relationship("Debt", foreign_keys=[debt_id])
-    teacher = relationship("Teacher", foreign_keys=[teacher_id])
-
-
-class Classroom(Base):
-    __tablename__ = "classroom"
-
-    id = Column(BigInteger, primary_key=True)
-    building = Column(String(255), nullable=False)
-    number = Column(String(255), nullable=False)
-    capacity = Column(SmallInteger, nullable=False)
-
-    __table_args__ = (
-        CheckConstraint("capacity > 0", name="chk_classroom_capacity"),
-        UniqueConstraint("building", "number", name="uq_classroom"),
+    status: Mapped[ZayavleniyaStatus] = mapped_column(
+        pg_enum(ZayavleniyaStatus, "zayavleniya_status_enum"),
+        server_default=ZayavleniyaStatus.new.value,
     )
+    answer: Mapped[str] = mapped_column(Text, server_default="")
 
-
-class ClassSession(Base):
-    __tablename__ = "class_session"
-
-    id = Column(BigInteger, primary_key=True)
-    teacher_id = Column(BigInteger, ForeignKey("teacher.teacher_id"), nullable=False)
-    classroom_id = Column(BigInteger, ForeignKey("classroom.id"), nullable=True)
-    subject_id = Column(BigInteger, ForeignKey("subject.id"), nullable=False)
-    semester_id = Column(BigInteger, ForeignKey("semester.id"), nullable=False)
-    start_at = Column(DateTime(timezone=True), nullable=False)
-    end_at = Column(DateTime(timezone=True), nullable=False)
-    status = Column(String(255), nullable=False, server_default="Стандартное")
-    class_type = Column(String(255), nullable=False)
-    original_class_id = Column(BigInteger, ForeignKey("class_session.id"), nullable=True)
-
-    __table_args__ = (
-        CheckConstraint("end_at > start_at", name="chk_class_session_times"),
-        CheckConstraint("status IN ('Стандартное', 'Перенесенное', 'Отмененное')", name="chk_class_session_status"),
-        CheckConstraint("class_type IN ('Лекция', 'Практика', 'Лабораторная')", name="chk_class_session_type"),
-    )
-
-    teacher = relationship("Teacher", foreign_keys=[teacher_id])
-    classroom = relationship("Classroom", foreign_keys=[classroom_id])
-    subject = relationship("Subject", foreign_keys=[subject_id])
-    semester = relationship("Semester", foreign_keys=[semester_id])
-    original_class = relationship("ClassSession", foreign_keys=[original_class_id])
-
-
-class ClassGroup(Base):
-    __tablename__ = "class_group"
-
-    class_id = Column(
-        BigInteger,
-        ForeignKey("class_session.id", ondelete="CASCADE"),
-        primary_key=True,
-        nullable=False,
-    )
-    group_id = Column(
-        BigInteger,
-        ForeignKey("study_group.id", ondelete="CASCADE"),
-        primary_key=True,
-        nullable=False,
-    )
-
-    class_session = relationship("ClassSession", foreign_keys=[class_id])
-    study_group = relationship("StudyGroup", foreign_keys=[group_id])
-
-
-class RequestType(Base):
-    __tablename__ = "request_type"
-
-    id = Column(BigInteger, primary_key=True)
-    name = Column(String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("name", name="uq_request_type_name"),)
-
-
-class Request(Base):
-    __tablename__ = "request"
-
-    id = Column(BigInteger, primary_key=True)
-    student_id = Column(BigInteger, ForeignKey("student.student_id"), nullable=False)
-    request_type_id = Column(BigInteger, ForeignKey("request_type.id"), nullable=False)
-    submitted_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    status = Column(String(255), nullable=False)
-    student_comment = Column(Text, nullable=True)
-    student_file = Column(String(255), nullable=True)
-
-    __table_args__ = (
-        CheckConstraint("status IN ('Принята в работу', 'В работе', 'Выполнено', 'Отклонено')", name="chk_request_status"),
-    )
-
-    student = relationship("Student", foreign_keys=[student_id])
-    request_type = relationship("RequestType", foreign_keys=[request_type_id])
-
-
-class RequestHistory(Base):
-    __tablename__ = "request_history"
-
-    id = Column(BigInteger, primary_key=True)
-    request_id = Column(BigInteger, ForeignKey("request.id", ondelete="CASCADE"), nullable=False)
-    employee_id = Column(BigInteger, ForeignKey("employee.id"), nullable=True)
-    status = Column(String(255), nullable=False)
-    occurred_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    employee_comment = Column(Text, nullable=True)
-
-    __table_args__ = (
-        CheckConstraint("status IN ('Принята в работу', 'В работе', 'Выполнено', 'Отклонено')", name="chk_request_history_status"),
-        Index("idx_request_history_request_time", "request_id", "occurred_at"),
-    )
-
-    request = relationship("Request", foreign_keys=[request_id])
-    employee = relationship("Employee", foreign_keys=[employee_id])
-
-
-class Announcement(Base):
-    __tablename__ = "announcement"
-
-    id = Column(BigInteger, primary_key=True)
-    title = Column(String(255), nullable=False)
-    body = Column(Text, nullable=False)
-    recipient = Column(String(255), nullable=False)
-    faculty_id = Column(BigInteger, ForeignKey("faculty.id"), nullable=True)
-    direction_id = Column(BigInteger, ForeignKey("direction.id"), nullable=True)
-    group_id = Column(BigInteger, ForeignKey("study_group.id"), nullable=True)
-    author_id = Column(BigInteger, ForeignKey("employee.id"), nullable=True)
-    published_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    valid_until = Column(DateTime(timezone=True), nullable=True)
-
-    __table_args__ = (
-        CheckConstraint(
-            "recipient IN ('Факультет', 'Направление', 'Группа', 'Все')",
-            name="chk_announcement_recipient_type",
-        ),
-        CheckConstraint(
-            "(recipient = 'Все' AND faculty_id IS NULL AND direction_id IS NULL AND group_id IS NULL) "
-            "OR (recipient <> 'Все' AND "
-            "(CASE WHEN faculty_id IS NOT NULL THEN 1 ELSE 0 END) + "
-            "(CASE WHEN direction_id IS NOT NULL THEN 1 ELSE 0 END) + "
-            "(CASE WHEN group_id IS NOT NULL THEN 1 ELSE 0 END) = 1)",
-            name="chk_announcement_recipient_target",
-        ),
-    )
-
-    faculty = relationship("Faculty", foreign_keys=[faculty_id])
-    direction = relationship("Direction", foreign_keys=[direction_id])
-    group = relationship("StudyGroup", foreign_keys=[group_id])
-    author = relationship("Employee", foreign_keys=[author_id])
-
-
-class NotificationType(Base):
-    __tablename__ = "notification_type"
-
-    id = Column(BigInteger, primary_key=True)
-    name = Column(String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("name", name="uq_notification_type_name"),)
-
-
-class Notification(Base):
-    __tablename__ = "notification"
-
-    id = Column(BigInteger, primary_key=True)
-    student_id = Column(BigInteger, ForeignKey("student.student_id"), nullable=False)
-    notification_type_id = Column(BigInteger, ForeignKey("notification_type.id"), nullable=False)
-    announcement_id = Column(BigInteger, ForeignKey("announcement.id"), nullable=True)
-    request_id = Column(BigInteger, ForeignKey("request.id"), nullable=True)
-    debt_id = Column(BigInteger, ForeignKey("debt.id"), nullable=True)
-    text = Column(Text, nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    read_at = Column(DateTime(timezone=True), nullable=True)
-
-    __table_args__ = (
-        Index("idx_notification_student_read_created", "student_id", "read_at", "created_at"),
-    )
-
-    student = relationship("Student", foreign_keys=[student_id])
-    notification_type = relationship("NotificationType", foreign_keys=[notification_type_id])
-    announcement = relationship("Announcement", foreign_keys=[announcement_id])
-    request = relationship("Request", foreign_keys=[request_id])
-    debt = relationship("Debt", foreign_keys=[debt_id])
-
-
-# --------------------------------------------------------------------------- #
-#  Auth subsystem (migration 6d1f9a2b7c31)                                    #
-# --------------------------------------------------------------------------- #
-class Role(Base):
-    __tablename__ = "role"
-
-    id = Column(BigInteger, primary_key=True)
-    name = Column(String(50), nullable=False, unique=True)
-
-    __table_args__ = (
-        CheckConstraint("name IN ('student', 'teacher', 'admin')", name="chk_role_name"),
-    )
-
-
-class UserRole(Base):
-    __tablename__ = "user_role"
-
-    id = Column(BigInteger, primary_key=True)
-    login_id = Column(
-        BigInteger,
-        ForeignKey("login_data.login_id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    role_id = Column(Integer, ForeignKey("role.id", ondelete="CASCADE"), nullable=False)
-    is_active = Column(Boolean, nullable=False, server_default="true")
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-
-    __table_args__ = (UniqueConstraint("login_id", "role_id", name="uq_user_role"),)
-
-    login_data = relationship("LoginData", foreign_keys=[login_id])
-    role = relationship("Role", foreign_keys=[role_id])
-
-
-class RoleProfile(Base):
-    __tablename__ = "role_profile"
-
-    id = Column(BigInteger, primary_key=True)
-    login_id = Column(
-        BigInteger,
-        ForeignKey("login_data.login_id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    role_id = Column(Integer, ForeignKey("role.id", ondelete="CASCADE"), nullable=False)
-    data = Column(JSONB, nullable=False, server_default="{}")
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
-
-    __table_args__ = (UniqueConstraint("login_id", "role_id", name="uq_role_profile"),)
-
-    login_data = relationship("LoginData", foreign_keys=[login_id])
-    role = relationship("Role", foreign_keys=[role_id])
-
-
-class RevokedToken(Base):
-    __tablename__ = "revoked_token"
-
-    id = Column(BigInteger, primary_key=True)
-    token_hash = Column(String(255), nullable=False, unique=True)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    student: Mapped[Student] = relationship(back_populates="zayavleniya")
+    type: Mapped[ZayavleniyaType] = relationship()
