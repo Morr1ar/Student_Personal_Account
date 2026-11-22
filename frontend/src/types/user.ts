@@ -17,9 +17,9 @@ export interface StudentProfile {
 
   // Поля страницы профиля: сервер уже может их присылать, на фронтенде пока заглушки
   studentCardNumber?: string;
-  birthDate?: string;    // 'YYYY-MM-DD'
+  birthDate?: string;   // бэкенд возвращает как birth_date (нужна маппинг-функция)
   gender?: Gender;
-  learningType?: LearningType;
+  learningType?: LearningType;  // бэкенд возвращает как learning_type (нужна маппинг-функция)
   status?: StudentStatus;
   studyForm?: StudyForm;
 }
