@@ -1,47 +1,39 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuthStore } from '../../../store';
+import { getErrorMessage } from '../../../api/http';
+import type { LoginCredentials } from '../../../types/auth';
 import Input from '../../common/Input/Input';
 import Button from '../../common/Button/Button';
 import Spinner from '../../common/Spinner/Spinner';
 import styles from './LoginForm.module.css';
 
 interface LoginFormProps {
-  onSwitchToRegister?: () => void;
   onSuccess?: () => void;
 }
 
 export default function LoginForm(props: LoginFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const navigate = useNavigate();
-  const location = useLocation();
-  
-  const { login } = useAuthStore();
-  
+
+  const login = useAuthStore((state) => state.login);
+
   const {
     register,
     handleSubmit,
     formState: { errors }
-  } = useForm();
+  } = useForm<LoginCredentials>();
 
-  const handleSuccess = () => {
-    props.onSuccess?.();
-  };
-
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: LoginCredentials) => {
     setIsLoading(true);
     setError('');
-    
+
     try {
       await login(data);
-      // Получаем куда перенаправлять или используем дефолтную страницу
-      const from = (location.state as any)?.from?.pathname || '/schedule';
-      navigate(from, { replace: true });
-      handleSuccess();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Ошибка входа. Попробуйте ещё раз.');
+      props.onSuccess?.();
+      // Переход на расписание делает страница Login, как только вход выполнен
+    } catch (err) {
+      setError(getErrorMessage(err, 'Ошибка входа. Попробуйте ещё раз.'));
     } finally {
       setIsLoading(false);
     }
@@ -56,8 +48,9 @@ export default function LoginForm(props: LoginFormProps) {
             type="text"
             placeholder="Введите логин"
             id="login-form-login"
-            {...register('login')}
-            error={(errors.login?.message || '') as string}
+            autoComplete="username"
+            {...register('login', { required: 'Введите логин' })}
+            error={errors.login?.message}
           />
         </div>
 
@@ -67,8 +60,9 @@ export default function LoginForm(props: LoginFormProps) {
             type="password"
             placeholder="Введите пароль"
             id="login-form-password"
-            {...register('password')}
-            error={(errors.password?.message || '') as string}
+            autoComplete="current-password"
+            {...register('password', { required: 'Введите пароль' })}
+            error={errors.password?.message}
           />
         </div>
 

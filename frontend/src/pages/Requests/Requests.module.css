@@ -123,6 +123,10 @@
 .status--done { color: #16a34a; }
 .status--archive { color: #4b5563; }
 
+.status--rejected {
+  color: #dc2626;
+}
+
 /* ---------- Пусто ---------- */
 .empty {
   padding: 3rem 1rem;

@@ -1,14 +1,12 @@
 export type NotificationType = 'news' | 'deadline' | 'schedule_change' | 'request_status' | 'system';
 
+// Ответ GET /api/notifications
 export interface Notification {
   id: string;
-  type: NotificationType;
   title: string;
   message: string;
   createdAt: string;
   read: boolean;
-  link?: string;
-  priority?: 'low' | 'normal' | 'high';
 }
 
 export interface NewsItem {

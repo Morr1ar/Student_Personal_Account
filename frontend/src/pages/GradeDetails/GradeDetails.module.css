@@ -337,6 +337,14 @@
 .lesson--missed { border-color: #ef4444; }
 .lesson--upcoming { border-color: #d1d5db; }
 
+.lesson--unmarked {
+  border-color: #f59e0b;
+}
+
+.lesson--unmarked .lessonStatus {
+  color: #b45309;
+}
+
 .lessonInfo {
   display: flex;
   flex-direction: column;

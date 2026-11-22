@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-
+import { useAuthStore } from '../../../store';
+import { getErrorMessage } from '../../../api/http';
 import Input from '../../common/Input/Input';
 import Button from '../../common/Button/Button';
 import Spinner from '../../common/Spinner/Spinner';
@@ -10,27 +11,41 @@ interface RegisterFormProps {
   onSwitchToLogin: () => void;
 }
 
-export default function RegisterForm(props: RegisterFormProps) {
+interface RegisterFormValues {
+  fio: string;
+  faculty: string;
+  group: string;
+  department: string;
+  chair: string;
+  course: string; // из поля ввода приходит строкой, ниже переводим в число
+  login: string;
+  password: string;
+}
+
+export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  
+
+  const registerUser = useAuthStore((state) => state.register);
+
   const {
     register,
     handleSubmit,
     formState: { errors }
-  } = useForm();
+  } = useForm<RegisterFormValues>();
 
-  const { onSwitchToLogin } = props;
-
-  const onSubmit = async (_data: any) => {
+  const onSubmit = async (data: RegisterFormValues) => {
     setIsLoading(true);
     setError('');
-    
-    // Mock registration - в реальности здесь будет API запрос
-    setTimeout(() => {
-      props.onSwitchToLogin();
+
+    try {
+      await registerUser({ ...data, course: Number(data.course) });
+      // После регистрации студент сразу входит: страница Login перенаправит на расписание
+    } catch (err) {
+      setError(getErrorMessage(err, 'Не удалось зарегистрироваться. Попробуйте ещё раз.'));
+    } finally {
       setIsLoading(false);
-    }, 500);
+    }
   };
 
   return (
@@ -42,8 +57,8 @@ export default function RegisterForm(props: RegisterFormProps) {
             type="text"
             placeholder="Иванов Иван Иванович"
             id="register-form-fio"
-            {...register('fio')}
-            error={(errors.fio?.message || '') as string}
+            {...register('fio', { required: 'Введите ФИО' })}
+            error={errors.fio?.message}
           />
         </div>
 
@@ -54,8 +69,8 @@ export default function RegisterForm(props: RegisterFormProps) {
               type="text"
               placeholder="Информационный"
               id="register-form-faculty"
-              {...register('faculty')}
-              error={(errors.faculty?.message || '') as string}
+              {...register('faculty', { required: 'Введите факультет' })}
+              error={errors.faculty?.message}
             />
           </div>
           <div className={styles.formGroup}>
@@ -64,8 +79,8 @@ export default function RegisterForm(props: RegisterFormProps) {
               type="text"
               placeholder="ИВТ-21"
               id="register-form-group"
-              {...register('group')}
-              error={(errors.group?.message || '') as string}
+              {...register('group', { required: 'Введите группу' })}
+              error={errors.group?.message}
             />
           </div>
         </div>
@@ -76,8 +91,8 @@ export default function RegisterForm(props: RegisterFormProps) {
             type="text"
             placeholder="Информационные системы"
             id="register-form-department"
-            {...register('department')}
-            error={(errors.department?.message || '') as string}
+            {...register('department', { required: 'Введите направление' })}
+            error={errors.department?.message}
           />
         </div>
 
@@ -87,8 +102,8 @@ export default function RegisterForm(props: RegisterFormProps) {
             type="text"
             placeholder="Программная инженерия"
             id="register-form-chair"
-            {...register('chair')}
-            error={(errors.chair?.message || '') as string}
+            {...register('chair', { required: 'Введите кафедру' })}
+            error={errors.chair?.message}
           />
         </div>
 
@@ -100,8 +115,11 @@ export default function RegisterForm(props: RegisterFormProps) {
               min={1}
               max={6}
               id="register-form-course"
-              {...register('course')}
-              error={(errors.course?.message || '') as string}
+              {...register('course', {
+                required: 'Введите курс',
+                validate: (value) => (Number(value) >= 1 && Number(value) <= 6) || 'Курс от 1 до 6',
+              })}
+              error={errors.course?.message}
             />
           </div>
           <div className={styles.formGroup}>
@@ -110,8 +128,9 @@ export default function RegisterForm(props: RegisterFormProps) {
               type="text"
               placeholder="student_ivanov"
               id="register-form-login"
-              {...register('login')}
-              error={(errors.login?.message || '') as string}
+              autoComplete="username"
+              {...register('login', { required: 'Введите логин' })}
+              error={errors.login?.message}
             />
           </div>
         </div>
@@ -122,8 +141,12 @@ export default function RegisterForm(props: RegisterFormProps) {
             type="password"
             placeholder="Минимум 6 символов"
             id="register-form-password"
-            {...register('password')}
-            error={(errors.password?.message || '') as string}
+            autoComplete="new-password"
+            {...register('password', {
+              required: 'Введите пароль',
+              minLength: { value: 6, message: 'Минимум 6 символов' },
+            })}
+            error={errors.password?.message}
           />
         </div>
 

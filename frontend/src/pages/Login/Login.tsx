@@ -1,13 +1,13 @@
-
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
+import { useAuthStore } from '../../store';
 import LoginForm from '../../components/auth/LoginForm/LoginForm';
 import styles from './Login.module.css';
 
 export default function Login() {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  const from = (location.state as any)?.from?.pathname || '/schedule';
+  // Как только вход выполнен — всегда уходим на расписание
+  if (isAuthenticated) return <Navigate to="/schedule" replace />;
 
   return (
     <div className={styles.loginPage}>
@@ -17,11 +17,8 @@ export default function Login() {
           <p className={styles.loginSubtitle}>Управление учёбой и расписанием</p>
         </div>
 
-        <LoginForm 
-          onSwitchToRegister={() => {}} 
-          onSuccess={() => navigate(from, { replace: true })}
-        />
+        <LoginForm />
       </div>
     </div>
   );
-};
+}

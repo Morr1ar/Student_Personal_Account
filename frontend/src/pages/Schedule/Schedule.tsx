@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import type { TouchEvent as ReactTouchEvent } from 'react';
 import { useScheduleStore } from '../../store';
-import { SEMESTER_START, SLOTS } from '../../utils/scheduleConstants';
 import StateMessage from '../../components/common/StateMessage/StateMessage';
+import type { ScheduleLesson, ScheduleLessonKind } from '../../types/timetable';
 import styles from './Schedule.module.css';
 
 const WEEKDAYS = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Подписи типов занятий (сервер присылает коды)
+const KIND_LABEL: Record<ScheduleLessonKind, string> = {
+  lecture: 'ЛК',
+  practice: 'ПР',
+  lab: 'ЛР',
+};
+
+const SWIPE_DISTANCE = 50; // минимальный сдвиг пальца в px
 
 const addDays = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
@@ -16,19 +25,19 @@ const startOfWeek = (date: Date) => addDays(date, -((date.getDay() + 6) % 7));
 const isSameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-const toMinutes = (time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return h * 60 + m;
-};
+const pad = (n: number) => String(n).padStart(2, '0');
+const toISODate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const SWIPE_DISTANCE = 50; // минимальный сдвиг пальца в px
+// Прошла / идёт сейчас / впереди
+function getStatus(lesson: ScheduleLesson, now: Date): 'past' | 'current' | 'upcoming' {
+  const start = new Date(`${lesson.date}T${lesson.startTime}`);
+  const end = new Date(`${lesson.date}T${lesson.endTime}`);
+  if (now >= end) return 'past';
+  if (now >= start) return 'current';
+  return 'upcoming';
+}
 
 export default function Schedule() {
-  const { lessons: timetable, isLoading, error, fetchSchedule } = useScheduleStore();
-  useEffect(() => {
-    fetchSchedule();
-  }, [fetchSchedule]);
-
   const [today] = useState(() => new Date());
   const todayWeekStart = startOfWeek(today);
 
@@ -36,32 +45,25 @@ export default function Schedule() {
   const [dayIndex, setDayIndex] = useState((today.getDay() + 6) % 7);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
+  const { week, error, fetchWeek } = useScheduleStore();
+
   const weekStart = addDays(todayWeekStart, weekOffset * 7);
+  const weekStartISO = toISODate(weekStart);
   const weekEnd = addDays(weekStart, 6);
   const selectedDate = addDays(weekStart, dayIndex);
 
-  const weekNumber =
-    Math.round((weekStart.getTime() - startOfWeek(SEMESTER_START).getTime()) / WEEK_MS) + 1;
-  const isEvenWeek = weekNumber % 2 === 0;
+  // Загружаем неделю при открытии страницы и при листании
+  useEffect(() => {
+    fetchWeek(weekStartISO);
+  }, [fetchWeek, weekStartISO]);
 
-  const hasLessons = (weekday: number) =>
-    timetable.filter(
-      (l) => l.weekday === weekday && (!l.parity || (l.parity === 'even') === isEvenWeek)
-    );
+  // Данные считаются актуальными, только если они относятся к показанной неделе
+  const weekData = week && week.weekStart === weekStartISO ? week : null;
+  const lessonsOfDay = (date: Date) =>
+    (weekData?.lessons ?? []).filter((l) => l.date === toISODate(date));
 
-  const lessons = hasLessons(dayIndex).sort((a, b) => a.slot - b.slot);
-
-  // Статус пары: прошла / идёт сейчас / впереди
-  const nowMinutes = today.getHours() * 60 + today.getMinutes();
-  const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const getStatus = (slot: number): 'past' | 'current' | 'upcoming' => {
-    if (dayStart(selectedDate) < dayStart(today)) return 'past';
-    if (dayStart(selectedDate) > dayStart(today)) return 'upcoming';
-    const { start, end } = SLOTS[slot];
-    if (nowMinutes >= toMinutes(end)) return 'past';
-    if (nowMinutes >= toMinutes(start)) return 'current';
-    return 'upcoming';
-  };
+  const lessons = lessonsOfDay(selectedDate).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const now = new Date();
 
   const changeWeek = (delta: number) => setWeekOffset((w) => w + delta);
 
@@ -71,12 +73,12 @@ export default function Schedule() {
   };
 
   /* --- Свайп пальцем на телефоне --- */
-  const onTouchStart = (e: React.TouchEvent) => {
+  const onTouchStart = (e: ReactTouchEvent) => {
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
   };
 
-  const onTouchEnd = (e: React.TouchEvent) => {
+  const onTouchEnd = (e: ReactTouchEvent) => {
     if (!touchStart.current) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - touchStart.current.x;
@@ -99,7 +101,9 @@ export default function Schedule() {
           <h1 className={styles.title}>Расписание</h1>
           <p className={styles.weekInfo}>
             <span className={styles.weekBadge}>
-              {weekNumber} неделя · {isEvenWeek ? 'чётная' : 'нечётная'}
+              {weekData
+                ? `${weekData.weekNumber} неделя · ${weekData.parity === 'even' ? 'чётная' : 'нечётная'}`
+                : '...'}
             </span>
             <span className={styles.weekRange}>{rangeLabel}</span>
           </p>
@@ -136,7 +140,7 @@ export default function Schedule() {
         <div className={styles.days} role="tablist" aria-label="Дни недели">
           {WEEKDAYS.map((name, i) => {
             const date = addDays(weekStart, i);
-            const count = hasLessons(i).length;
+            const count = lessonsOfDay(date).length;
             const isSelected = i === dayIndex;
             const isToday = isSameDay(date, today);
 
@@ -178,37 +182,47 @@ export default function Schedule() {
             </span>
           </div>
 
-          {lessons.length === 0 ? (
+          {error && !weekData ? (
+            <StateMessage error>{error}</StateMessage>
+          ) : !weekData ? (
+            <StateMessage>Загрузка...</StateMessage>
+          ) : lessons.length === 0 ? (
             <div className={styles.empty}>В этот день пар нет</div>
           ) : (
             <ul className={styles.lessonList}>
               {lessons.map((lesson) => {
-                const { start, end } = SLOTS[lesson.slot];
-                const status = getStatus(lesson.slot);
-
-                if (error) return <StateMessage error>{error}</StateMessage>;
-                if (isLoading && timetable.length === 0) return <StateMessage>Загрузка...</StateMessage>;
+                const status = getStatus(lesson, now);
 
                 return (
                   <li
                     key={lesson.id}
-                    className={`${styles.lesson} ${styles[`lesson--${status}`]}`}
+                    className={[
+                      styles.lesson,
+                      styles[`lesson--${status}`],
+                      lesson.isCancelled ? styles['lesson--cancelled'] : '',
+                    ].join(' ')}
                   >
                     <div className={styles.time}>
-                      <span className={styles.timeStart}>{start}</span>
-                      <span className={styles.timeEnd}>{end}</span>
+                      <span className={styles.timeStart}>{lesson.startTime}</span>
+                      <span className={styles.timeEnd}>{lesson.endTime}</span>
                     </div>
 
                     <div className={styles.lessonBody}>
                       <div className={styles.lessonTop}>
                         <h3 className={styles.subject}>{lesson.subject}</h3>
-                        <span className={`${styles.kind} ${styles[`kind--${lesson.kind}`]}`}>
-                          {lesson.kind}
+                        <span className={`${styles.kind} ${styles[`kind--${KIND_LABEL[lesson.kind]}`]}`}>
+                          {KIND_LABEL[lesson.kind]}
                         </span>
                       </div>
                       <p className={styles.meta}>{lesson.teacher}</p>
-                      <p className={styles.meta}>{lesson.room}</p>
-                      {status === 'current' && <p className={styles.now}>Идёт сейчас</p>}
+                      <p className={styles.meta}>
+                        {lesson.building ? `${lesson.room} (${lesson.building})` : lesson.room}
+                      </p>
+                      {lesson.isCancelled ? (
+                        <p className={styles.cancelled}>Отменена</p>
+                      ) : (
+                        status === 'current' && <p className={styles.now}>Идёт сейчас</p>
+                      )}
                     </div>
                   </li>
                 );
