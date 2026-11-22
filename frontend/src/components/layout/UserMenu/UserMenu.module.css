@@ -26,19 +26,27 @@
   .userMenuButton {
     padding: 0.25rem;
   }
-  
+
   .userAvatar {
     width: 28px;
     height: 28px;
   }
-  
+
   .userName {
     font-size: 0.75rem;
   }
 }
 
-.userInitials {
-  display: none;
+.userAvatarIcon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 640px) {
+  .userAvatarIcon {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 .userName {

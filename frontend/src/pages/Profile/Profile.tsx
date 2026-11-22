@@ -4,6 +4,7 @@ import { useAuthStore, useNotificationsStore } from '../../store';
 import { useDebtsStore } from '../../store/debtsStore';
 import Card from '../../components/common/Card/Card';
 import Badge from '../../components/common/Badge/Badge';
+import { formatPhone } from '../../utils/phone';
 import type { Gender, StudentStatus } from '../../types/user';
 import styles from './Profile.module.css';
 
@@ -122,7 +123,7 @@ export default function Profile() {
 
           <div className={styles.infoRow}>
             <span className={styles.label}>Личный номер</span>
-            <span className={styles.value}>{user.studentCardNumber ?? EMPTY}</span>
+            <span className={styles.value}>{formatPhone(user.studentCardNumber ?? EMPTY)}</span>
           </div>
 
           <div className={styles.infoRow}>
@@ -144,7 +145,7 @@ export default function Profile() {
 
           <div className={styles.infoRow}>
             <span className={styles.label}>Контактный номер</span>
-            <span className={styles.value}>{user.phone}</span>
+            <span className={styles.value}>{formatPhone(user.phone) ?? EMPTY}</span>
           </div>
         </div>
       </Card>
