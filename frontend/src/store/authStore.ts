@@ -59,12 +59,12 @@ export const useAuthStore = create<AuthState>()(
 
       updateEmail: async (data) => {
         const saved = await profileApi.updateEmail(data);
-        set((state) => ({ user: state.user ? { ...state.user, email: saved.email } : state.user }));
+        set((state) => ({ user: state.user ? { ...state.user, personal_email: saved.personal_email } : state.user }));
       },
 
       updatePhone: async (data) => {
         const saved = await profileApi.updatePhone(data);
-        set((state) => ({ user: state.user ? { ...state.user, phone: saved.phone } : state.user }));
+        set((state) => ({ user: state.user ? { ...state.user, phone_number: saved.phone_number } : state.user }));
       },
 
       changePassword: async (data) => {
