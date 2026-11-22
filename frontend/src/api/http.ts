@@ -30,7 +30,21 @@ export function configureHttp(next: Partial<HttpHandlers>) {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  
+  // OAuth2 login требует form-data с username и password
+  if (path === '/auth/login' && method === 'POST') {
+    if (body !== undefined && body !== null) {
+      const formData: Record<string, string> = {};
+      // Бэкенд ожидает username, но frontend может использовать login - маппим
+      formData['username'] = (body as any).login || (body as any).username;
+      formData['password'] = (body as any).password;
+      headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      body = Object.keys(formData).map(key => `${key}=${encodeURIComponent(formData[key])}`).join('&');
+    }
+  } else if (body !== undefined && body !== null) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(body);
+  }
 
   const token = handlers.getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -40,7 +54,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     response = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : (body as string),
     });
   } catch {
     throw new ApiError(0, 'Нет соединения с сервером');

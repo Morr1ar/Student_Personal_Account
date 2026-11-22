@@ -4,7 +4,8 @@ import { useAuthStore, useNotificationsStore } from '../../store';
 import { useDebtsStore } from '../../store/debtsStore';
 import Card from '../../components/common/Card/Card';
 import Badge from '../../components/common/Badge/Badge';
-import type { Gender, LearningType, StudentStatus, StudyForm } from '../../types/user';
+import { formatPhone } from '../../utils/phone';
+import type { Gender, StudentStatus } from '../../types/user';
 import styles from './Profile.module.css';
 
 const GENDER_LABEL: Record<Gender, string> = {
@@ -20,13 +21,13 @@ const STATUS_LABEL: Record<StudentStatus, string> = {
 };
 
 // Целевой приём тоже госбюджетное место
-const LEARNING_TYPE_LABEL: Record<LearningType, string> = {
+const LEARNING_TYPE_LABEL: Record<string, string> = {
   budget: 'Госбюджетное место',
   target: 'Госбюджетное место',
   paid: 'Платное',
 };
 
-const STUDY_FORM_LABEL: Record<StudyForm, string> = {
+const STUDY_FORM_LABEL: Record<string, string> = {
   full_time: 'Очная',
   part_time: 'Очно-заочная',
   extramural: 'Заочная',
@@ -122,7 +123,7 @@ export default function Profile() {
 
           <div className={styles.infoRow}>
             <span className={styles.label}>Личный номер</span>
-            <span className={styles.value}>{user.studentCardNumber ?? EMPTY}</span>
+            <span className={styles.value}>{formatPhone(user.studentCardNumber ?? EMPTY)}</span>
           </div>
 
           <div className={styles.infoRow}>
@@ -132,19 +133,19 @@ export default function Profile() {
 
           <div className={styles.infoRow}>
             <span className={styles.label}>Возраст</span>
-            <span className={styles.value}>{user.birthDate ? formatAge(user.birthDate) : EMPTY}</span>
+            <span className={styles.value}>{(user as any).birth_date ? formatAge((user as any).birth_date) : EMPTY}</span>
           </div>
 
           <div className={styles.infoRow}>
             <span className={styles.label}>Вид возмещения затрат</span>
             <span className={styles.value}>
-              {user.learningType ? LEARNING_TYPE_LABEL[user.learningType] : EMPTY}
+              {user.learningType && LEARNING_TYPE_LABEL[user.learningType] ? LEARNING_TYPE_LABEL[user.learningType] : EMPTY}
             </span>
           </div>
 
           <div className={styles.infoRow}>
             <span className={styles.label}>Контактный номер</span>
-            <span className={styles.value}>{user.phone}</span>
+            <span className={styles.value}>{formatPhone(user.phone) ?? EMPTY}</span>
           </div>
         </div>
       </Card>
@@ -173,7 +174,7 @@ export default function Profile() {
 
               <div className={styles.infoRow}>
                 <span className={styles.label}>Форма обучения</span>
-                <span className={styles.value}>{user.studyForm ? STUDY_FORM_LABEL[user.studyForm] : EMPTY}</span>
+                <span className={styles.value}>{(user as any).study_form ? STUDY_FORM_LABEL[(user as any).study_form] : EMPTY}</span>
               </div>
             </div>
           </Card>

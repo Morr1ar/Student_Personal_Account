@@ -16,11 +16,11 @@ export const profileApi = {
     USE_MOCK ? mockApi.profile.getMe() : http.get<StudentProfile>('/me'),
 
   updateEmail: (data: ChangeEmailData): Promise<SavedEmail> =>
-    USE_MOCK ? mockApi.profile.updateEmail(data) : http.post<SavedEmail>('/me/mail', data),
+    USE_MOCK ? mockApi.profile.updateEmail(data) : http.patch<SavedEmail>('/me/mail', data),
 
   updatePhone: (data: ChangePhoneData): Promise<SavedPhone> =>
-    USE_MOCK ? mockApi.profile.updatePhone(data) : http.post<SavedPhone>('/me/phone', data),
+    USE_MOCK ? mockApi.profile.updatePhone(data) : http.patch<SavedPhone>('/me/phone', data),
 
   changePassword: (data: ChangePasswordData): Promise<void> =>
-    USE_MOCK ? mockApi.profile.changePassword(data) : http.post<void>('/me/password', data),
+    USE_MOCK ? mockApi.profile.changePassword(data) : http.patch<void>('/me/password', data),
 };
