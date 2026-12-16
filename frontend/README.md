@@ -1,132 +1,96 @@
-# Личный кабинет студента
+# Frontend — Личный кабинет студента
 
-Веб-приложение для управления учёбой и расписанием студента.
+React-приложение для личного кабинета студента с современным стеком технологий.
 
-## 🚀 Быстрый старт
+## 🛠️ Технологии
 
-### Установка зависимостей
+| Технология | Версия | Описание |
+|------------|--------|----------|
+| React | 18.x | Основной фреймворк UI |
+| TypeScript | 5.x | Статическая типизация |
+| Vite | 5.x | Молниеносная сборка и dev-сервер |
+| Zustand | 4.x | Легкий state management без boilerplate |
+| React Router DOM | 6.x | Роутинг между страницами |
+| React Hook Form | 7.x | Формы с валидацией |
+| CSS Modules | - | Изолированные стили |
+
+## 📦 Установка
 
 ```bash
 npm install
 ```
 
-### Запуск разработки
+## 🚀 Запуск
 
 ```bash
 npm run dev
 ```
 
-Приложение будет доступно на `http://localhost:3000`
+Сервер запустится на порту **3000** (или другом, если порт занят). Откройте в браузере `http://localhost:3000`.
 
-### Сборка для продакшена
+## 🔗 Интеграция с Backend
 
-```bash
-npm run build
+Фронтенд делает HTTP-запросы к API на порту 8000. Конфигурация задаётся в файле `.env`:
+
+```env
+VITE_API_URL=http://localhost:8000/api
+VITE_USE_MOCK=false  # false = реальные запросы, true = фейковые данные для тестов
 ```
 
-## 🧪 Тестирование
-
-Все компоненты работают с заглушками (mocks) данных. Для тестирования:
-
-1. Просто запустите `npm run dev`
-2. Все API вызовы будут использовать mock-данные из `src/utils/mockData.ts`
-3. Данные имитируют реальный бэкенд с задержкой в 300-500мс
-
-## 📁 Структура проекта
+## Структура кода
 
 ```
 src/
-├── components/      # Переиспользуемые компоненты
-│   ├── common/     # Универсальные: Button, Input, Card, Modal, Spinner, Badge
-│   ├── auth/       # Вход/регистрация: LoginForm, RegisterForm
-│   ├── schedule/   # Расписание: ScheduleList, ScheduleFilter
-│   ├── grades/     # Успеваемость: GradeTable, GradeSummary
-│   ├── requests/   # Заявки: RequestForm, RequestList
-│   ├── notifications/ # Уведомления: NotificationBell, NewsCard
-│   └── layout/     # Макет: Header, Sidebar, MainLayout
-├── pages/          # Страницы приложения
-├── hooks/          # Zustand хуки
-├── store/          # Zustand stores
-├── types/          # TypeScript типы
-├── utils/          # Утилиты и mock-данные
-└── routes/         # Маршрутизация
+├── api/              # API клиенты (auth, profile, schedule...) и mock-данные
+│   ├── auth.ts       # Вход/выход
+│   ├── profile.ts    # Профиль студента
+│   ├── schedule.ts   # Расписание
+│   ├── disciplines.ts # Успеваемость
+│   └── http.ts       # Общая логика HTTP-запросов (OAuth2, токены)
+├── components/       # Reusable компоненты
+│   ├── auth/         # LoginForm, RegisterForm
+│   ├── profile/      # EditProfileModal
+│   ├── common/       # Card, Badge, Button, Input
+│   └── layout/       # MainLayout, UserMenu
+├── pages/            # Страницы приложения
+│   ├── Login/        # Экран входа
+│   ├── Profile/      # Профиль студента
+│   ├── Schedule/     # Расписание
+│   ├── Grades/       # Успеваемость
+│   └── ...           # Остальные страницы
+├── store/            # Zustand stores
+│   ├── authStore.ts  # Авторизация, профиль
+│   ├── notificationsStore.ts
+│   └── ...
+├── types/            # TypeScript интерфейсы
+│   ├── user.ts       # StudentProfile
+│   ├── auth.ts       # LoginCredentials, TokenResponse
+│   └── ...
+├── utils/            # Вспомогательные функции (formatPhone и т.д.)
+└── routes/           # Конфигурация роутинга
 ```
 
-## 🔧 Технологии
+## Стилизация
 
-- **React 18** + **TypeScript**
-- **Vite** - быстрый сборщик
-- **Zustand** - state management
-- **React Router** - навигация
-- **Tailwind CSS** - стилизация
-- **Zod** - валидация форм
+Используются CSS Modules для изоляции стилей между компонентами.
 
-## 🎨 Стили
+Пример:
+```css
+/* Profile.module.css */
+.profilePage {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+}
 
-Используется модульный CSS (`.module.css`) с классами на русском:
-- `styles.button` → `.button--primary button--md`
-- Все стили определены в соответствующих `.module.css` файлах
-
-## 📊 Mock-данные
-
-Для тестирования без бэкенда используется `src/utils/mockData.ts`:
-- Пользователь, расписание, оценки, заявки, уведомления
-- Задержка 300-500мс для имитации сети
-
-## 🔐 Аутентификация
-
-По умолчанию работает с моками. Для реального API:
-1. Установите `VITE_API_URL` в `.env`
-2. Обновите `src/api/client.ts` для реальных запросов
-3. В hooks замените `mockApi` на реальные функции
-
-## 📝 Доступные тестовые данные
-
-**Вход:**
-- Логин: `student_ivanov`
-- Пароль: `password123`
-
-**Регистрация:**
-```json
-{
-  "fio": "Петров Петр Петрович",
-  "faculty": "Информационный",
-  "department": "Прикладная математика",
-  "chair": "Вычислительная математика",
-  "course": 2,
-  "group": "ИВМ-22",
-  "login": "student_petrov",
-  "password": "securepass123"
+@media (max-width: 768px) {
+  .profilePage {
+    padding: 8px;
+  }
 }
 ```
 
-## 🛠 Разработка
+## Безопасность
 
-### Добавление нового компонента
-
-1. Создайте файл в соответствующей папке `components/`
-2. Добавьте `.module.css` для стилей
-3. Экспортируйте из index.ts (если нужно)
-
-### Добавление новой страницы
-
-1. Создайте файл в `pages/`
-2. Добавьте маршрут в `routes/index.tsx`
-3. Добавьте ссылку в `Sidebar.tsx`
-
-## 📦 Паки для установки
-
-```bash
-npm install react-router-dom zustand zod axios react-hook-form
-```
-
-## 🔨 Команды npm
-
-- `npm run dev` - запуск разработки
-- `npm run build` - сборка для продакшена
-- `npm run preview` - предпросмотр сборки
-- `npm run lint` - проверка кода
-
-## 📄 Лицензия
-
-MIT
+- Валидация данных на клиенте и сервере
+- JWT токены хранятся в localStorage с ограниченным сроком жизни
